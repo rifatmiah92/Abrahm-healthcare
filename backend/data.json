@@ -1,0 +1,194 @@
+{
+  "users": [
+    {
+      "id": "USR-ADMIN-01",
+      "name": "Hospital Administrator",
+      "email": "admin@abraham.com",
+      "phone": "01700000000",
+      "password": "admin123",
+      "role": "admin",
+      "createdAt": "2026-08-01T00:00:00Z"
+    },
+    {
+      "id": "USR-PATIENT-01",
+      "name": "Tanvir Rahman",
+      "email": "patient@abraham.com",
+      "phone": "01711223344",
+      "password": "patient123",
+      "role": "patient",
+      "createdAt": "2026-08-01T00:00:00Z"
+    }
+  ],
+  "doctors": [
+    {
+      "id": "doc-1",
+      "name": "Dr. Farhan Ahmed",
+      "spec": "Cardiology",
+      "dept": "Cardiology",
+      "degrees": "MBBS, FCPS (Cardiology), FACC",
+      "exp": "12 Yrs Exp.",
+      "image": "/assets/Dr. Farhan Ahmed.jpeg",
+      "chamber": "Room 302, 3rd Floor",
+      "fee": "৳ 1,500",
+      "rating": "4.9",
+      "availableDays": ["Saturday", "Sunday", "Tuesday", "Thursday"],
+      "timeSlot": "06:00 PM - 09:00 PM"
+    },
+    {
+      "id": "doc-2",
+      "name": "Dr. Nusrat Jahan",
+      "spec": "Pediatrics",
+      "dept": "Pediatrics",
+      "degrees": "MBBS, DCH, FCPS (Pediatrics)",
+      "exp": "8 Yrs Exp.",
+      "image": "/assets/Dr. Nusrat Jahan.jpeg",
+      "chamber": "Room 205, 2nd Floor",
+      "fee": "৳ 1,200",
+      "rating": "4.8",
+      "availableDays": ["Daily except Friday"],
+      "timeSlot": "04:00 PM - 08:00 PM"
+    },
+    {
+      "id": "doc-3",
+      "name": "Dr. Kamal Hasan",
+      "spec": "Orthopedics",
+      "dept": "Orthopedics",
+      "degrees": "MBBS, MS (Orthopedics), Fellow Trauma (UK)",
+      "exp": "15 Yrs Exp.",
+      "image": "/assets/Dr. Kamal Hasan.jpeg",
+      "chamber": "Room 410, 4th Floor",
+      "fee": "৳ 1,600",
+      "rating": "4.9",
+      "availableDays": ["Monday", "Wednesday", "Saturday"],
+      "timeSlot": "05:00 PM - 09:00 PM"
+    },
+    {
+      "id": "doc-4",
+      "name": "Dr. Sharmin Akter",
+      "spec": "Neurology",
+      "dept": "Neurology",
+      "degrees": "MBBS, MD (Neurology), Fellow Stroke",
+      "exp": "10 Yrs Exp.",
+      "image": "/assets/Dr. Sharmin Akter.jpeg",
+      "chamber": "Room 308, 3rd Floor",
+      "fee": "৳ 1,500",
+      "rating": "4.9",
+      "availableDays": ["Sunday", "Tuesday", "Thursday"],
+      "timeSlot": "06:00 PM - 09:30 PM"
+    },
+    {
+      "id": "doc-5",
+      "name": "Dr. Tanvir Rahman",
+      "spec": "Diagnostics & Imaging",
+      "dept": "Diagnostics",
+      "degrees": "MBBS, M.Phil (Radiology & Imaging)",
+      "exp": "14 Yrs Exp.",
+      "image": "/assets/Dr. Tanvir.jpeg",
+      "chamber": "Room 102, Ground Floor",
+      "fee": "৳ 1,000",
+      "rating": "4.7",
+      "availableDays": ["Daily 24/7"],
+      "timeSlot": "10:00 AM - 02:00 PM"
+    },
+    {
+      "id": "doc-6",
+      "name": "Dr. Ayesha Siddiqua",
+      "spec": "Gynecology & Obstetrics",
+      "dept": "Gynecology",
+      "degrees": "MBBS, FCPS (OBGYN), MS",
+      "exp": "11 Yrs Exp.",
+      "image": "/assets/Dr. Ayesha Siddiqua.jpeg",
+      "chamber": "Room 214, 2nd Floor",
+      "fee": "৳ 1,400",
+      "rating": "4.9",
+      "availableDays": ["Saturday", "Monday", "Wednesday"],
+      "timeSlot": "05:30 PM - 09:00 PM"
+    }
+  ],
+  "appointments": [
+    {
+      "id": "APT-1001",
+      "serialNo": 14,
+      "patientName": "Anisur Rahman",
+      "phone": "01711223344",
+      "email": "anisur@example.com",
+      "department": "Cardiology",
+      "doctorName": "Dr. Farhan Ahmed",
+      "date": "2026-08-05",
+      "time": "Evening (06:00 PM - 09:00 PM)",
+      "notes": "Regular heart checkup and blood pressure monitoring.",
+      "status": "Confirmed",
+      "createdAt": "2026-08-02T10:30:00Z"
+    },
+    {
+      "id": "APT-1002",
+      "serialNo": 8,
+      "patientName": "Sabrina Akter",
+      "phone": "01822334455",
+      "email": "sabrina@example.com",
+      "department": "Pediatrics",
+      "doctorName": "Dr. Nusrat Jahan",
+      "date": "2026-08-04",
+      "time": "Afternoon (04:00 PM - 06:00 PM)",
+      "notes": "Child vaccination consultation.",
+      "status": "Pending",
+      "createdAt": "2026-08-02T14:15:00Z"
+    }
+  ],
+  "reports": [
+    {
+      "id": "PT-88421",
+      "invoiceNo": "INV-99201",
+      "patientName": "Mohammad Rahim",
+      "patientAge": "38 Yrs",
+      "patientGender": "Male",
+      "phone": "01712345678",
+      "doctor": "Dr. Imtiaz Karim (Cardiology)",
+      "department": "Pathology & Biochemistry",
+      "testName": "Complete Blood Count (CBC) & Lipid Profile",
+      "date": "2026-07-24",
+      "status": "Completed",
+      "results": [
+        { "parameter": "Hemoglobin", "value": "14.2", "unit": "g/dL", "range": "13.5 - 17.5", "status": "Normal" },
+        { "parameter": "Total WBC Count", "value": "7,800", "unit": "/cu mm", "range": "4,000 - 11,000", "status": "Normal" },
+        { "parameter": "Platelet Count", "value": "250,000", "unit": "/cu mm", "range": "150,000 - 450,000", "status": "Normal" },
+        { "parameter": "Total Cholesterol", "value": "215", "unit": "mg/dL", "range": "< 200", "status": "High" },
+        { "parameter": "Fasting Blood Glucose", "value": "98", "unit": "mg/dL", "range": "70 - 100", "status": "Normal" }
+      ],
+      "summary": "Overall blood panel is normal. Total Cholesterol is slightly elevated. Mild dietary adjustments recommended.",
+      "pathologist": "Dr. Shabnam Rahman (Chief Pathologist)"
+    },
+    {
+      "id": "PT-88422",
+      "invoiceNo": "INV-99202",
+      "patientName": "Nasrin Sultana",
+      "patientAge": "29 Yrs",
+      "patientGender": "Female",
+      "phone": "01898765432",
+      "doctor": "Dr. Sharmin Akter (Gynecology)",
+      "department": "Radiology & Imaging",
+      "testName": "4D Pregnancy Ultrasound Scan",
+      "date": "2026-07-24",
+      "status": "Completed",
+      "results": [
+        { "parameter": "Fetal Heart Rate", "value": "148", "unit": "bpm", "range": "120 - 160", "status": "Normal" },
+        { "parameter": "Amniotic Fluid Index", "value": "14.5", "unit": "cm", "range": "8.0 - 18.0", "status": "Normal" },
+        { "parameter": "Gestational Age", "value": "28 Weeks", "unit": "wks", "range": "28 Weeks 2 Days", "status": "Normal" }
+      ],
+      "summary": "Normal single live intrauterine fetus at 28 weeks gestation. Fetal cardiac movement normal.",
+      "pathologist": "Dr. Nusrat Jahan (Radiologist)"
+    }
+  ],
+  "messages": [
+    {
+      "id": "MSG-501",
+      "name": "Kazi Mahbub",
+      "phone": "01755667788",
+      "email": "mahbub@example.com",
+      "subject": "Inquiry regarding ICU Booking",
+      "message": "Hello, I want to know about the availability of ICU beds for an emergency patient admission.",
+      "date": "2026-08-02",
+      "status": "Unread"
+    }
+  ]
+}
