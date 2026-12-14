@@ -46,8 +46,10 @@ export async function initDb() {
       );
     `);
 
-    // Ensure department column exists on older schemas
+    // Ensure department & display_password columns exist on older schemas, and doctors.image supports base64/URLs
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS department VARCHAR(100);`);
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS display_password TEXT;`);
+    await pool.query(`ALTER TABLE doctors ALTER COLUMN image TYPE TEXT;`);
     await pool.query(`ALTER TABLE appointments ADD COLUMN IF NOT EXISTS patient_age VARCHAR(20);`);
     await pool.query(`ALTER TABLE appointments ADD COLUMN IF NOT EXISTS patient_gender VARCHAR(20);`);
 
@@ -189,17 +191,17 @@ export async function initDb() {
 
     // --- SEED DEMO ACCOUNTS (ADMIN, DOCTOR, STAFF, PATIENT) ---
     const demoUsers = [
-      ['USR-ADMIN-01', 'Hospital Administrator', 'admin@abraham.com', '01700000000', await bcrypt.hash('admin123', 10), 'admin', 'Administration'],
-      ['USR-DOCTOR-01', 'Dr. Farhan Ahmed', 'farhan@abraham.com', '01722334455', await bcrypt.hash('doctor123', 10), 'doctor', 'Cardiology'],
-      ['USR-STAFF-01', 'Rezaul Islam', 'staff@abraham.com', '01733445566', await bcrypt.hash('staff123', 10), 'staff', 'Reception & Diagnostics'],
-      ['USR-PATIENT-01', 'Tanvir Rahman', 'patient@abraham.com', '01711223344', await bcrypt.hash('patient123', 10), 'patient', null]
+      ['USR-ADMIN-01', 'Hospital Administrator', 'admin@abraham.com', '01700000000', await bcrypt.hash('admin123', 10), 'admin123', 'admin', 'Administration'],
+      ['USR-DOCTOR-01', 'Dr. Farhan Ahmed', 'farhan@abraham.com', '01722334455', await bcrypt.hash('doctor123', 10), 'doctor123', 'doctor', 'Cardiology'],
+      ['USR-STAFF-01', 'Rezaul Islam', 'staff@abraham.com', '01733445566', await bcrypt.hash('staff123', 10), 'staff123', 'staff', 'Reception & Diagnostics'],
+      ['USR-PATIENT-01', 'Tanvir Rahman', 'patient@abraham.com', '0171122344', await bcrypt.hash('patient123', 10), 'patient123', 'patient', null]
     ];
 
     for (const u of demoUsers) {
       await pool.query(
-        `INSERT INTO users (id, name, email, phone, password, role, department)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
-         ON CONFLICT (email) DO NOTHING;`,
+        `INSERT INTO users (id, name, email, phone, password, display_password, role, department)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         ON CONFLICT (email) DO UPDATE SET display_password = COALESCE(users.display_password, EXCLUDED.display_password);`,
         u
       );
     }

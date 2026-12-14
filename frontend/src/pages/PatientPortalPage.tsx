@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
   apiService,
@@ -188,10 +189,25 @@ function NavIcon({ name }: { name: PortalTab }) {
 
 export const PatientPortalPage: React.FC = () => {
   const { user, token } = useAuth();
+  const isDemoPatient = user?.email?.toLowerCase() === 'patient@abraham.com' || user?.id === 'USR-PATIENT-01';
+
+  const registeredProfile = useMemo(() => {
+    if (!user) return null;
+    try {
+      const byId = localStorage.getItem(`ah_patient_profile_${user.id}`);
+      if (byId) return JSON.parse(byId);
+      const byEmail = localStorage.getItem(`ah_patient_profile_email_${user.email.toLowerCase()}`);
+      if (byEmail) return JSON.parse(byEmail);
+    } catch {
+      return null;
+    }
+    return null;
+  }, [user]);
+
   const [tab, setTab] = useState<PortalTab>('home');
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [reports, setReports] = useState<ReportItem[]>([]);
-  const [prescriptions, setPrescriptions] = useState<PrescriptionItem[]>(SAMPLE_RX);
+  const [prescriptions, setPrescriptions] = useState<PrescriptionItem[]>(() => (isDemoPatient ? SAMPLE_RX : []));
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [hospitalProfile, setHospitalProfile] = useState<HospitalProfile>({
     name: 'Abraham Healthcare & Diagnostic Center',
@@ -203,8 +219,8 @@ export const PatientPortalPage: React.FC = () => {
   });
 
   const [loading, setLoading] = useState(true);
-  const [doses, setDoses] = useState<DoseItem[]>(INITIAL_DOSES);
-  const [bills, setBills] = useState<BillItem[]>(INITIAL_BILLS);
+  const [doses, setDoses] = useState<DoseItem[]>(() => (isDemoPatient ? INITIAL_DOSES : []));
+  const [bills, setBills] = useState<BillItem[]>(() => (isDemoPatient ? INITIAL_BILLS : []));
   const [switches, setSwitches] = useState({ sms: true, mail: true, share: true });
   const [toastMsg, setToastMsg] = useState('');
 
@@ -212,6 +228,16 @@ export const PatientPortalPage: React.FC = () => {
   const [selectedRx, setSelectedRx] = useState<PrescriptionItem | null>(null);
   const [receiptReport, setReceiptReport] = useState<ReportItem | null>(null);
   const [fullReport, setFullReport] = useState<ReportItem | null>(null);
+
+  const testReceiptNotifs = useMemo(() => {
+    try {
+      const raw = localStorage.getItem('ah_test_receipt_notifications');
+      const all: any[] = raw ? JSON.parse(raw) : [];
+      return all.filter((n) => !user || n.userId === user.id || n.phone === user.phone || n.userId === 'guest');
+    } catch {
+      return [];
+    }
+  }, [user, loading]);
   const [payTarget, setPayTarget] = useState<BillItem | null>(null);
   const [payAmount, setPayAmount] = useState('');
   const [payMethod, setPayMethod] = useState('bKash');
@@ -247,7 +273,21 @@ export const PatientPortalPage: React.FC = () => {
       setReports(reps);
       if (docs.length > 0) setDoctors(docs);
       if (profile) setHospitalProfile(profile);
-      if (rxs.length > 0) setPrescriptions(rxs);
+      if (rxs.length > 0) {
+        setPrescriptions(rxs);
+        if (!isDemoPatient) {
+          const latestMeds = (rxs[0]?.meds || []).map((m) => ({
+            t: m.frequency || 'Daily',
+            n: m.medicine,
+            h: `${m.dose || 'As advised'}${m.days ? ` (${m.days})` : ''}`.trim(),
+            x: false
+          }));
+          setDoses(latestMeds);
+        }
+      } else if (!isDemoPatient) {
+        setPrescriptions([]);
+        setDoses([]);
+      }
     } finally {
       setLoading(false);
     }
@@ -348,7 +388,7 @@ export const PatientPortalPage: React.FC = () => {
           color: #0F172A;
         }
         .pp-shell { display: grid; grid-template-columns: 268px 1fr; gap: 22px; align-items: start; }
-        .pp-side { position: sticky; top: 84px; display: flex; flex-direction: column; gap: 14px; }
+        .pp-side { position: sticky; top: 84px; max-height: calc(100vh - 104px); overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
         .pp-card { background: #FFFFFF; border: 1px solid #E4E9F2; border-radius: 18px; padding: 20px 22px; box-shadow: 0 2px 12px rgba(15, 23, 42, 0.03); }
         .pp-side-panel {
           background: #FFFFFF;
@@ -539,36 +579,136 @@ export const PatientPortalPage: React.FC = () => {
 
           {/* MAIN WORKSPACE */}
           <div className="pp-main-col">
-            <header className="pp-header">
-              <div>
-                <div style={{ fontSize: '12px', fontWeight: 800, color: '#B45309', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                  {hospitalProfile.name}
+            <header className="pp-header" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '8px', padding: '12px 16px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                <div>
+                  <div style={{ fontSize: '12px', fontWeight: 800, color: '#B45309', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                    {hospitalProfile.name}
+                  </div>
+                  <h1 style={{ fontSize: '26px', color: '#0B1B36', margin: '3px 0 2px', lineHeight: 1.2 }}>
+                    {greeting}, {user?.name?.split(' ')[0] || 'Patient'}
+                  </h1>
+                  <p style={{ margin: 0, fontSize: '13.5px', color: '#64748B' }}>
+                    {tabs.find((t) => t.key === tab)?.label} • Manage your visits, prescriptions &amp; diagnostic reports
+                  </p>
                 </div>
-                <h1 style={{ fontSize: '28px', color: '#0B1B36', margin: '4px 0 2px', lineHeight: 1.2 }}>
-                  {greeting}, {user?.name?.split(' ')[0] || 'Patient'}
-                </h1>
-                <p style={{ margin: 0, fontSize: '14px', color: '#64748B' }}>
-                  {tabs.find((t) => t.key === tab)?.label} • Manage your visits, prescriptions &amp; diagnostic reports
-                </p>
+                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => {
+                      setTab('appts');
+                      setBookOpen(true);
+                    }}
+                  >
+                    + Book Appointment
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-dark"
+                    onClick={loadAll}
+                  >
+                    Refresh
+                  </button>
+                </div>
               </div>
-              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => {
-                    setTab('appts');
-                    setBookOpen(true);
+
+              <div
+                style={{
+                  border: '1px solid #E2E8F0',
+                  borderRadius: '14px',
+                  background: '#FFFFFF',
+                  overflow: 'hidden',
+                  boxShadow: '0 2px 10px rgba(11, 27, 54, 0.04)'
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    padding: '11px 18px',
+                    borderBottom: '1px solid #E2E8F0'
                   }}
                 >
-                  + Book Appointment
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-dark"
-                  onClick={loadAll}
+                  <strong style={{ fontSize: '14.5px', color: '#0B1B36' }}>ID: {user?.id || 'P-1042'}</strong>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', fontWeight: 700, color: '#15803D' }}>
+                    <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#16A34A', boxShadow: '0 0 0 3px rgba(22,163,74,0.16)' }} />
+                    Active patient
+                  </span>
+                </div>
+
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(4, minmax(0, 1fr))'
+                  }}
                 >
-                  Refresh
-                </button>
+                  {[
+                    { label: 'Patient ID', val: user?.id || 'P-1042', color: '#0B1B36', muted: false, row: 1, col: 1 },
+                    {
+                      label: 'Age',
+                      val: registeredProfile?.age ? `${registeredProfile.age} yrs` : (isDemoPatient ? '58 yrs' : 'Not added'),
+                      color: registeredProfile?.age || isDemoPatient ? '#0B1B36' : '#94A3B8',
+                      muted: !(registeredProfile?.age || isDemoPatient),
+                      row: 1,
+                      col: 2
+                    },
+                    {
+                      label: 'Gender',
+                      val: registeredProfile?.gender || (isDemoPatient ? 'Male' : 'Not added'),
+                      color: registeredProfile?.gender || isDemoPatient ? '#0B1B36' : '#94A3B8',
+                      muted: !(registeredProfile?.gender || isDemoPatient),
+                      row: 1,
+                      col: 3
+                    },
+                    {
+                      label: 'Weight',
+                      val: registeredProfile?.weight ? `${registeredProfile.weight} kg` : (isDemoPatient ? '72 kg' : 'Not added'),
+                      color: registeredProfile?.weight || isDemoPatient ? '#0B1B36' : '#94A3B8',
+                      muted: !(registeredProfile?.weight || isDemoPatient),
+                      row: 1,
+                      col: 4
+                    },
+                    {
+                      label: 'Blood group',
+                      val: registeredProfile?.bloodGroup || (isDemoPatient ? 'B+' : 'Not added'),
+                      color: '#B91C1C',
+                      muted: false,
+                      row: 2,
+                      col: 1
+                    },
+                    { label: 'Mobile', val: registeredProfile?.phone || user?.phone || 'Not added', color: '#0B1B36', muted: false, row: 2, col: 2 },
+                    { label: 'Email', val: registeredProfile?.email || user?.email || 'Not added', color: '#0B1B36', muted: false, row: 2, col: 3 },
+                    { label: 'Address', val: registeredProfile?.address || hospitalProfile.address, color: '#0B1B36', muted: false, row: 2, col: 4 }
+                  ].map((cell) => (
+                    <div
+                      key={cell.label}
+                      style={{
+                        padding: '12px 18px',
+                        borderRight: cell.col < 4 ? '1px solid #EEF2F6' : 'none',
+                        borderBottom: cell.row === 1 ? '1px solid #EEF2F6' : 'none',
+                        minWidth: 0
+                      }}
+                    >
+                      <span style={{ display: 'block', fontSize: '11.5px', color: '#64748B', marginBottom: '3px' }}>{cell.label}</span>
+                      <strong
+                        style={{
+                          color: cell.color,
+                          fontSize: '14.5px',
+                          fontWeight: cell.muted ? 600 : 700,
+                          display: 'block',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap'
+                        }}
+                        title={cell.val}
+                      >
+                        {cell.val}
+                      </strong>
+                    </div>
+                  ))}
+                </div>
               </div>
             </header>
 
@@ -615,13 +755,17 @@ export const PatientPortalPage: React.FC = () => {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                       <h2 style={{ fontSize: '17px', color: '#0B1B36', margin: 0 }}>Today&apos;s Medication Checklist</h2>
                       <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#15803D' }}>
-                        {Math.round((takenCount / doses.length) * 100)}% completed
+                        {doses.length > 0 ? Math.round((takenCount / doses.length) * 100) : 0}% completed
                       </span>
                     </div>
                     <div style={{ height: '7px', background: '#E2E8F0', borderRadius: '999px', overflow: 'hidden', marginBottom: '14px' }}>
-                      <div style={{ width: `${Math.round((takenCount / doses.length) * 100)}%`, height: '100%', background: '#16A34A', borderRadius: '999px', transition: 'width 0.2s' }} />
+                      <div style={{ width: `${doses.length > 0 ? Math.round((takenCount / doses.length) * 100) : 0}%`, height: '100%', background: '#16A34A', borderRadius: '999px', transition: 'width 0.2s' }} />
                     </div>
-                    {doses.map((d, idx) => (
+                    {doses.length === 0 ? (
+                      <p style={{ color: '#64748B', fontSize: '13.5px', margin: '12px 0' }}>
+                        No active medications prescribed yet. Once a doctor issues a prescription, your daily checklist will appear here.
+                      </p>
+                    ) : doses.map((d, idx) => (
                       <label
                         key={`${d.n}-${idx}`}
                         style={{
@@ -659,10 +803,10 @@ export const PatientPortalPage: React.FC = () => {
                       </div>
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                         {[
-                          ['Blood Pressure', latestVitals.bp],
-                          ['Pulse Rate', `${latestVitals.hr} /min`],
-                          ['Weight', `${latestVitals.wt} kg`],
-                          ['Blood Group', 'B+']
+                          ['Blood Pressure', isDemoPatient ? latestVitals.bp : '—'],
+                          ['Pulse Rate', isDemoPatient ? `${latestVitals.hr} /min` : '—'],
+                          ['Weight', registeredProfile?.weight ? `${registeredProfile.weight} kg` : (isDemoPatient ? `${latestVitals.wt} kg` : '—')],
+                          ['Blood Group', registeredProfile?.bloodGroup || (isDemoPatient ? 'B+' : '—')]
                         ].map(([lbl, val]) => (
                           <div key={lbl} style={{ background: '#F8FAFC', border: '1px solid #EEF2F6', borderRadius: '12px', padding: '10px 12px' }}>
                             <div style={{ fontSize: '11.5px', color: '#64748B' }}>{lbl}</div>
@@ -770,9 +914,29 @@ export const PatientPortalPage: React.FC = () => {
                   </form>
                 )}
 
+                {(() => {
+                  const labApptsFromLocal: Appointment[] = testReceiptNotifs
+                    .filter((n) => !appointments.some((a) => (a.notes || '').includes(n.id)))
+                    .map((n, i) => ({
+                      id: n.id,
+                      serialNo: 100 + i,
+                      patientName: n.patientName || user?.name || 'Patient',
+                      phone: n.phone || user?.phone || '',
+                      email: user?.email || '',
+                      department: 'Diagnostics',
+                      doctorName: 'Lab & Diagnostic Center',
+                      date: n.isoDate || new Date().toISOString().split('T')[0],
+                      time: n.slot || '07:00 – 10:00',
+                      notes: `[LAB BOOKING ${n.id} | PAID ৳ ${n.total} via ${n.paymentMethod}] Tests: ${(n.tests || []).join(', ')}`,
+                      status: 'Confirmed',
+                      createdAt: n.paidAt || new Date().toISOString()
+                    }));
+                  const allAppointments = [...labApptsFromLocal, ...appointments];
+
+                  return (
                 <div className="pp-card">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
-                    <h2 style={{ fontSize: '18px', color: '#0B1B36', margin: 0 }}>My Appointments ({appointments.length})</h2>
+                    <h2 style={{ fontSize: '18px', color: '#0B1B36', margin: 0 }}>My Appointments ({allAppointments.length})</h2>
                     {!bookOpen && (
                       <button type="button" className="btn btn-primary btn-sm" onClick={() => setBookOpen(true)}>
                         + New Appointment
@@ -781,26 +945,33 @@ export const PatientPortalPage: React.FC = () => {
                   </div>
                   {loading ? (
                     <p style={{ color: '#64748B' }}>Loading appointments...</p>
-                  ) : appointments.length === 0 ? (
+                  ) : allAppointments.length === 0 ? (
                     <p style={{ color: '#64748B' }}>No appointments booked yet.</p>
                   ) : (
                     <div style={{ overflowX: 'auto' }}>
                       <table className="pp-tbl">
                         <thead>
                           <tr>
-                            <th>Serial</th>
-                            <th>Doctor &amp; Dept</th>
+                            <th>Serial / ID</th>
+                            <th>Doctor / Test &amp; Dept</th>
                             <th>Date &amp; Slot</th>
                             <th>Status</th>
                             <th style={{ textAlign: 'right' }}>Receipt</th>
                           </tr>
                         </thead>
                         <tbody>
-                          {appointments.map((a) => (
+                          {allAppointments.map((a) => {
+                            const isLab = a.department === 'Diagnostics' || (a.notes || '').startsWith('[LAB BOOKING');
+                            const invMatch = (a.notes || '').match(/INV-\d+/);
+                            const reportInvId = invMatch ? invMatch[0] : a.id;
+                            const matchedNotif = testReceiptNotifs.find((n) => n.id === reportInvId);
+                            return (
                             <tr key={a.id}>
-                              <td><strong>#{a.serialNo}</strong></td>
+                              <td><strong>{isLab ? reportInvId : `#${a.serialNo}`}</strong></td>
                               <td>
-                                <strong style={{ color: '#0B1B36' }}>{a.doctorName}</strong>
+                                <strong style={{ color: '#0B1B36' }}>
+                                  {isLab && matchedNotif?.tests?.length ? matchedNotif.tests.join(', ') : a.doctorName}
+                                </strong>
                                 <div style={{ fontSize: '12px', color: '#64748B' }}>{a.department}</div>
                               </td>
                               <td>
@@ -819,17 +990,56 @@ export const PatientPortalPage: React.FC = () => {
                                 </span>
                               </td>
                               <td style={{ textAlign: 'right' }}>
-                                <button type="button" className="btn btn-dark btn-sm" onClick={() => setDocModalKind('apt')}>
-                                  Receipt
-                                </button>
+                                {isLab ? (
+                                  <div style={{ display: 'inline-flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                                    <button
+                                      type="button"
+                                      className="btn btn-dark btn-sm"
+                                      onClick={() =>
+                                        setReceiptReport({
+                                          id: matchedNotif?.patientId || user?.id || 'PT-1042',
+                                          invoiceNo: reportInvId,
+                                          patientName: a.patientName || user?.name || 'Patient',
+                                          patientAge: registeredProfile?.age ? `${registeredProfile.age} Yrs` : '34 Yrs',
+                                          patientGender: registeredProfile?.gender || 'Male',
+                                          phone: a.phone || user?.phone || '',
+                                          doctor: 'Lab & Diagnostic Center',
+                                          department: 'Diagnostics & Pathology',
+                                          testName: matchedNotif?.tests?.length ? matchedNotif.tests.join(', ') : (a.notes || 'Diagnostic Lab Test'),
+                                          date: a.date,
+                                          status: 'Processing',
+                                          results: [],
+                                          summary: matchedNotif ? `Paid via ${matchedNotif.paymentMethod}` : 'Diagnostic booking confirmed',
+                                          pathologist: 'Dr. Shabnam Rahman'
+                                        })
+                                      }
+                                    >
+                                      Test Receipt
+                                    </button>
+                                    <Link
+                                      to={`/reports?invoice=${encodeURIComponent(reportInvId)}&phone=${encodeURIComponent(a.phone || user?.phone || '')}`}
+                                      className="btn btn-outline btn-sm"
+                                      style={{ textDecoration: 'none' }}
+                                    >
+                                      Result →
+                                    </Link>
+                                  </div>
+                                ) : (
+                                  <button type="button" className="btn btn-dark btn-sm" onClick={() => setDocModalKind('apt')}>
+                                    Receipt
+                                  </button>
+                                )}
                               </td>
                             </tr>
-                          ))}
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>
                   )}
                 </div>
+                  );
+                })()}
 
                 <div className="pp-card">
                   <h2 style={{ fontSize: '18px', color: '#0B1B36', margin: '0 0 12px' }}>Past Visits</h2>
@@ -1098,12 +1308,15 @@ export const PatientPortalPage: React.FC = () => {
                 <div className="pp-card">
                   <h2 style={{ fontSize: '18px', color: '#0B1B36', margin: '0 0 16px' }}>Personal Details</h2>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '16px' }}>
-                    <div><small style={{ color: '#64748B', display: 'block', fontSize: '12px' }}>Full Name</small><strong>{user?.name || 'Md. Abdul Karim'}</strong></div>
+                    <div><small style={{ color: '#64748B', display: 'block', fontSize: '12px' }}>Full Name</small><strong>{registeredProfile?.name || user?.name || 'Patient'}</strong></div>
                     <div><small style={{ color: '#64748B', display: 'block', fontSize: '12px' }}>Patient ID</small><strong>{user?.id || 'P-1042'}</strong></div>
-                    <div><small style={{ color: '#64748B', display: 'block', fontSize: '12px' }}>Mobile</small><strong>{user?.phone || '01711-223344'}</strong></div>
-                    <div><small style={{ color: '#64748B', display: 'block', fontSize: '12px' }}>Email</small><strong>{user?.email || 'patient@abraham.com'}</strong></div>
-                    <div><small style={{ color: '#64748B', display: 'block', fontSize: '12px' }}>Blood Group</small><strong>B+</strong></div>
-                    <div><small style={{ color: '#64748B', display: 'block', fontSize: '12px' }}>Hospital Address</small><strong>{hospitalProfile.address}</strong></div>
+                    <div><small style={{ color: '#64748B', display: 'block', fontSize: '12px' }}>Age</small><strong>{registeredProfile?.age ? `${registeredProfile.age} yrs` : (isDemoPatient ? '58 yrs' : '—')}</strong></div>
+                    <div><small style={{ color: '#64748B', display: 'block', fontSize: '12px' }}>Gender</small><strong>{registeredProfile?.gender || (isDemoPatient ? 'Male' : '—')}</strong></div>
+                    <div><small style={{ color: '#64748B', display: 'block', fontSize: '12px' }}>Weight</small><strong>{registeredProfile?.weight ? `${registeredProfile.weight} kg` : (isDemoPatient ? '72 kg' : '—')}</strong></div>
+                    <div><small style={{ color: '#64748B', display: 'block', fontSize: '12px' }}>Blood Group</small><strong>{registeredProfile?.bloodGroup || (isDemoPatient ? 'B+' : '—')}</strong></div>
+                    <div><small style={{ color: '#64748B', display: 'block', fontSize: '12px' }}>Mobile</small><strong>{registeredProfile?.phone || user?.phone || '—'}</strong></div>
+                    <div><small style={{ color: '#64748B', display: 'block', fontSize: '12px' }}>Email</small><strong>{registeredProfile?.email || user?.email || '—'}</strong></div>
+                    <div style={{ gridColumn: '1 / -1' }}><small style={{ color: '#64748B', display: 'block', fontSize: '12px' }}>Address</small><strong>{registeredProfile?.address || hospitalProfile.address}</strong></div>
                   </div>
                 </div>
 
@@ -1188,7 +1401,7 @@ export const PatientPortalPage: React.FC = () => {
                         <dl style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '2px 10px', fontSize: '11.5px', margin: 0 }}>
                           <dt style={{ opacity: 0.7 }}>Name</dt><dd style={{ margin: 0, fontWeight: 700 }}>{user?.name || 'Md. Abdul Karim'}</dd>
                           <dt style={{ opacity: 0.7 }}>Patient ID</dt><dd style={{ margin: 0, fontWeight: 700 }}>{user?.id || 'P-1042'}</dd>
-                          <dt style={{ opacity: 0.7 }}>Blood Group</dt><dd style={{ margin: 0, fontWeight: 700 }}>B+</dd>
+                          <dt style={{ opacity: 0.7 }}>Blood Group</dt><dd style={{ margin: 0, fontWeight: 700 }}>{registeredProfile?.bloodGroup || (isDemoPatient ? 'B+' : '—')}</dd>
                           <dt style={{ opacity: 0.7 }}>Mobile</dt><dd style={{ margin: 0, fontWeight: 700 }}>{user?.phone || '01711-223344'}</dd>
                         </dl>
                       </div>
@@ -1226,16 +1439,18 @@ export const PatientPortalPage: React.FC = () => {
                   <div style={{ display: 'grid', gap: '10px' }}>
                     {(
                       [
-                        ['apt', 'Appointment Receipt — APT-261227-0457', 'Serial #03 · Follow-up visit with Token Stub & QR'],
-                        ['lab', 'Laboratory Report — RPT-2612-101', 'HbA1c & Lipid Profile · Pathology & Laboratory'],
-                        ['inv', 'Tax Invoice — INV-24081', 'Total ৳ 68,500 · Paid ৳ 30,000 · Due ৳ 38,500'],
-                        ['dis', 'Discharge Summary — IPD-2612-0183', '08–09 Dec 2026 · Medicine Ward, Bed 12'],
-                        ['med', 'Medical Certificate — MC-261213-088', '3 Days Rest (13–15 Dec 2026) · Verified QR Certificate'],
-                        ['ref', 'Ophthalmology Referral Letter', 'Consultant Medicine → Consultant Ophthalmologist'],
-                        ['idc', 'Patient ID Card (Front & Back)', 'Official card-size ID with QR Code & Barcode'],
-                        ['ph', 'Pharmacy Bill — PH-261213-0312', 'Net Payable: ৳ 735.00 · 80mm Thermal Receipt']
-                      ] as [PatientDocKind, string, string][]
-                    ).map(([kind, title, sub]) => (
+                        ['apt', 'Appointment Receipt — APT-261227-0457', 'Serial #03 · Follow-up visit with Token Stub & QR', isDemoPatient || appointments.length > 0],
+                        ['lab', 'Laboratory Report — RPT-2612-101', 'HbA1c & Lipid Profile · Pathology & Laboratory', isDemoPatient || reports.length > 0],
+                        ['inv', 'Tax Invoice — INV-24081', 'Total ৳ 68,500 · Paid ৳ 30,000 · Due ৳ 38,500', isDemoPatient || bills.length > 0],
+                        ['dis', 'Discharge Summary — IPD-2612-0183', '08–09 Dec 2026 · Medicine Ward, Bed 12', isDemoPatient],
+                        ['med', 'Medical Certificate — MC-261213-088', '3 Days Rest (13–15 Dec 2026) · Verified QR Certificate', isDemoPatient],
+                        ['ref', 'Ophthalmology Referral Letter', 'Consultant Medicine → Consultant Ophthalmologist', isDemoPatient],
+                        ['idc', 'Patient ID Card (Front & Back)', 'Official card-size ID with QR Code & Barcode', true],
+                        ['ph', 'Pharmacy Bill — PH-261213-0312', 'Net Payable: ৳ 735.00 · 80mm Thermal Receipt', isDemoPatient]
+                      ] as [PatientDocKind, string, string, boolean][]
+                    )
+                      .filter(([, , , visible]) => visible)
+                      .map(([kind, title, sub]) => (
                       <div key={kind} style={{ padding: '14px 16px', borderRadius: '14px', border: '1px solid #E2E8F0', background: '#F8FAFC', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
                         <div>
                           <strong style={{ color: '#0B1B36', fontSize: '14.5px' }}>{title}</strong>
@@ -1271,15 +1486,35 @@ export const PatientPortalPage: React.FC = () => {
         <div
           role="dialog"
           aria-modal="true"
-          style={{ position: 'fixed', inset: 0, background: 'rgba(6,17,36,0.72)', zIndex: 9999, overflowY: 'auto', padding: '24px 14px 36px' }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedRx(null);
+          }}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(13, 27, 54, 0.58)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            zIndex: 9999
+          }}
         >
           <style>{`
-            .pt-rx-bar {
-              max-width: 794px; margin: 0 auto 16px; display: flex; justify-content: space-between; align-items: center;
-              gap: 12px; flex-wrap: wrap; background: #0B1B36; color: #fff; padding: 12px 18px; border-radius: 12px;
-              border: 1px solid rgba(255,255,255,0.16); box-shadow: 0 10px 28px rgba(6,17,36,0.32); position: sticky; top: 0; z-index: 2;
-            }
-            .rx-page { max-width: 794px; margin: 0 auto; background: #ffffff; border: 1px solid #c9d3df; display: flex; flex-direction: column; color: #0F172A; font-size: 13.5px; line-height: 1.45; }
+            .pm-modal { background: #fff; border-radius: 20px; width: 100%; max-width: 860px; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 60px rgba(13, 27, 54, 0.35); }
+            .pm-bar { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 14px 22px; border-bottom: 1px solid #e3e7ef; background: #fff; }
+            .pm-bar h3 { font-size: 15.5px; font-weight: 700; color: #0B1B36; margin: 0; }
+            .pm-bar p { font-size: 12px; color: #6b7690; margin: 2px 0 0; }
+            .pm-x { width: 34px; height: 34px; border-radius: 50%; border: 0; background: #f1f3f8; color: #14213d; display: grid; place-items: center; cursor: pointer; }
+            .pm-x:hover { background: #e2e6ef; }
+            .pm-scroll { overflow: auto; background: #f3f5f9; padding: 22px 16px; flex: 1; }
+            .pm-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 14px 20px; border-top: 1px solid #e3e7ef; background: #fff; }
+            .pm-ghost { background: transparent; border: 0; color: #6b7690; font-weight: 600; font-size: 13.5px; padding: 10px 16px; border-radius: 10px; cursor: pointer; }
+            .pm-ghost:hover { background: #f1f3f8; color: #14213d; }
+            .pm-print { display: inline-flex; align-items: center; gap: 8px; border: 0; background: #0d1b36; color: #fff; font-weight: 700; font-size: 13.5px; padding: 11px 20px; border-radius: 10px; cursor: pointer; }
+            .pm-print:hover { background: #16294f; }
+            .rx-page { max-width: 794px; margin: 0 auto; background: #ffffff; border: 1px solid #d7dfe9; box-shadow: 0 4px 18px rgba(13,27,54,0.08); display: flex; flex-direction: column; color: #0F172A; font-size: 13.5px; line-height: 1.45; }
             .rx-head { display: flex; justify-content: space-between; gap: 16px; padding: 18px 24px 12px; border-bottom: 4px solid #0B1B36; }
             .rx-head h2 { font-size: 20px; color: #0B1B36; margin: 0; }
             .rx-head .addr { color: #64748B; font-size: 11.5px; margin-top: 2px; }
@@ -1313,15 +1548,16 @@ export const PatientPortalPage: React.FC = () => {
             .rx-sign .line { width: 190px; border-top: 1px solid #0B1B36; padding-top: 4px; text-align: center; font-size: 12px; }
             .rx-foot { padding: 7px 24px; border-top: 1px solid #c9d3df; background: #f4f6fa; font-size: 11px; color: #64748B; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
             @media screen and (max-width: 720px) { .rx-body { grid-template-columns: 1fr; } .rx-left { border-right: 0; border-bottom: 1px solid #c9d3df; } .rx-pt { grid-template-columns: 1fr 1fr; } }
-            @page { size: A4; margin: 6mm; }
+            @page { size: A4; margin: 5mm; }
             @media print {
-              html, body, #root { height: 277mm !important; max-height: 277mm !important; overflow: hidden !important; background: #fff !important; margin: 0 !important; padding: 0 !important; }
+              html, body { width: 100% !important; height: 99vh !important; max-height: 99vh !important; overflow: hidden !important; background: #fff !important; margin: 0 !important; padding: 0 !important; }
               body * { visibility: hidden !important; }
-              .pt-rx-bar { display: none !important; }
+              .pm-modal, .pm-scroll { position: static !important; background: none !important; padding: 0 !important; box-shadow: none !important; max-height: none !important; overflow: visible !important; display: block !important; border-radius: 0 !important; }
+              .pm-bar, .pm-actions { display: none !important; }
               .rx-page, .rx-page * { visibility: visible !important; }
               .rx-page {
                 position: fixed !important; left: 0 !important; top: 0 !important; width: 100% !important; max-width: none !important;
-                min-height: 274mm !important; border: 1px solid #c9d3df !important; margin: 0 !important;
+                height: 98vh !important; min-height: 98vh !important; max-height: 98vh !important; border: 1px solid #c9d3df !important; margin: 0 !important; box-shadow: none !important;
                 display: flex !important; flex-direction: column !important;
               }
               .rx-head { display: flex !important; flex-direction: row !important; justify-content: space-between !important; }
@@ -1332,14 +1568,18 @@ export const PatientPortalPage: React.FC = () => {
             }
           `}</style>
 
-          <div className="pt-rx-bar">
-            <span style={{ fontWeight: 700, fontSize: '15px' }}>Prescription {selectedRx.id}</span>
-            <div style={{ display: 'flex', gap: '10px' }}>
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => window.print()}>Print A4 Prescription</button>
-              <button type="button" className="btn btn-ghost btn-sm" style={{ background: '#fff', color: '#0B1B36' }} onClick={() => setSelectedRx(null)}>Close</button>
+          <div className="pm-modal">
+            <div className="pm-bar">
+              <div>
+                <h3>Prescription</h3>
+                <p>{selectedRx.id} · {selectedRx.doctorName}</p>
+              </div>
+              <button type="button" className="pm-x" onClick={() => setSelectedRx(null)} aria-label="Close">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
             </div>
-          </div>
 
+            <div className="pm-scroll">
           <div className="rx-page">
             <div className="rx-head">
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -1358,9 +1598,9 @@ export const PatientPortalPage: React.FC = () => {
             </div>
 
             <div className="rx-pt">
-              <div><small>Patient</small><b>{selectedRx.patientName || user?.name}</b></div>
+              <div><small>Patient</small><b>{user?.name || selectedRx.patientName}</b></div>
               <div><small>Age / Sex</small><b>{selectedRx.patientAge || '38'} yrs / {selectedRx.patientSex || 'Male'}</b></div>
-              <div><small>Patient ID</small><b>{selectedRx.patientId || user?.id}</b></div>
+              <div><small>Patient ID</small><b>{user?.id || selectedRx.patientId}</b></div>
               <div><small>Date</small><b>{selectedRx.date}</b></div>
             </div>
 
@@ -1432,6 +1672,16 @@ export const PatientPortalPage: React.FC = () => {
               <span>Emergency: {hospitalProfile.emergencyPhone}</span>
             </div>
           </div>
+            </div>
+
+            <div className="pm-actions">
+              <button type="button" className="pm-ghost" onClick={() => setSelectedRx(null)}>Close</button>
+              <button type="button" className="pm-print" onClick={() => window.print()}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2" /><rect x="6" y="14" width="12" height="7" rx="1" /></svg>
+                Print / Save as PDF
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -1471,26 +1721,64 @@ export const PatientPortalPage: React.FC = () => {
         </div>
       )}
 
-      {/* BILL RECEIPT MODAL (WHITE PAGE + LIGHT BLACK BORDER + BOTTOM ACTION BAR) */}
+      {/* BILL RECEIPT MODAL (POPUP SHELL + 1-PAGE PRINT) */}
       {billReceiptTarget && (
-        <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, background: 'rgba(6,17,36,0.72)', zIndex: 9999, overflowY: 'auto', padding: '24px 14px 36px' }}>
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setBillReceiptTarget(null);
+          }}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(13, 27, 54, 0.58)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            zIndex: 9999
+          }}
+        >
           <style>{`
-            .pr-sheet { max-width: 620px; margin: 0 auto; background: #FFFFFF; padding: 20px; border-radius: 16px; box-shadow: 0 18px 44px rgba(6,17,36,0.34); }
-            .pr-paper { background: #fff; border: 1px solid rgba(15, 23, 42, 0.28); color: #0F172A; font-size: 13.5px; line-height: 1.48; overflow: hidden; }
-            .pr-bar { margin-top: 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; background: #0B1B36; color: #fff; padding: 12px 18px; border-radius: 12px; }
-            @page { size: A4; margin: 8mm; }
+            .pr-modal { background: #fff; border-radius: 20px; width: 100%; max-width: 720px; max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 60px rgba(13, 27, 54, 0.35); }
+            .pr-mbar { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 14px 22px; border-bottom: 1px solid #e3e7ef; background: #fff; }
+            .pr-mbar h3 { font-size: 15.5px; font-weight: 700; color: #0B1B36; margin: 0; }
+            .pr-mbar p { font-size: 12px; color: #6b7690; margin: 2px 0 0; }
+            .pr-mx { width: 34px; height: 34px; border-radius: 50%; border: 0; background: #f1f3f8; color: #14213d; display: grid; place-items: center; cursor: pointer; }
+            .pr-mx:hover { background: #e2e6ef; }
+            .pr-scroll { overflow: auto; background: #f3f5f9; padding: 22px 16px; flex: 1; }
+            .pr-paper { max-width: 640px; margin: 0 auto; background: #fff; border: 1px solid #d7dfe9; box-shadow: 0 4px 18px rgba(13,27,54,0.08); color: #0F172A; font-size: 13.5px; line-height: 1.48; overflow: hidden; }
+            .pr-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 14px 20px; border-top: 1px solid #e3e7ef; background: #fff; }
+            .pr-ghost { background: transparent; border: 0; color: #6b7690; font-weight: 600; font-size: 13.5px; padding: 10px 16px; border-radius: 10px; cursor: pointer; }
+            .pr-ghost:hover { background: #f1f3f8; color: #14213d; }
+            .pr-print { display: inline-flex; align-items: center; gap: 8px; border: 0; background: #0d1b36; color: #fff; font-weight: 700; font-size: 13.5px; padding: 11px 20px; border-radius: 10px; cursor: pointer; }
+            .pr-print:hover { background: #16294f; }
+            @page { size: A4; margin: 5mm; }
             @media print {
-              html, body, #root { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+              html, body { width: 100% !important; height: 99vh !important; max-height: 99vh !important; overflow: hidden !important; background: #fff !important; margin: 0 !important; padding: 0 !important; }
               body * { visibility: hidden !important; }
-              .pr-bar { display: none !important; }
-              .pr-sheet { background: #fff !important; padding: 0 !important; box-shadow: none !important; }
+              .pr-modal, .pr-scroll { position: static !important; background: none !important; padding: 0 !important; box-shadow: none !important; max-height: none !important; overflow: visible !important; display: block !important; border-radius: 0 !important; }
+              .pr-mbar, .pr-actions { display: none !important; }
               .pr-paper, .pr-paper * { visibility: visible !important; }
-              .pr-paper { position: fixed !important; left: 0 !important; right: 0 !important; top: 0 !important; margin: 0 auto !important; max-width: 580px !important; }
+              .pr-paper { position: fixed !important; left: 0 !important; right: 0 !important; top: 0 !important; margin: 0 auto !important; max-width: 640px !important; box-shadow: none !important; }
               * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
             }
           `}</style>
 
-          <div className="pr-sheet">
+          <div className="pr-modal">
+            <div className="pr-mbar">
+              <div>
+                <h3>Payment Receipt</h3>
+                <p>{billReceiptTarget.id}</p>
+              </div>
+              <button type="button" className="pr-mx" onClick={() => setBillReceiptTarget(null)} aria-label="Close">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
+            </div>
+
+            <div className="pr-scroll">
             <div className="pr-paper">
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: '16px', padding: '18px 24px 12px', borderBottom: '4px solid #0B1B36', position: 'relative' }}>
               <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
@@ -1567,20 +1855,63 @@ export const PatientPortalPage: React.FC = () => {
               <span>Emergency: {hospitalProfile.emergencyPhone}</span>
             </div>
           </div>
-
-          <div className="pr-bar">
-            <span style={{ fontWeight: 700, fontSize: '15px' }}>Payment Receipt · {billReceiptTarget.id}</span>
-            <div style={{ display: 'flex', gap: '10px' }}>
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => window.print()}>Print Receipt</button>
-              <button type="button" className="btn btn-ghost btn-sm" style={{ background: '#fff', color: '#0B1B36' }} onClick={() => setBillReceiptTarget(null)}>Close</button>
             </div>
-          </div>
+
+            <div className="pr-actions">
+              <button type="button" className="pr-ghost" onClick={() => setBillReceiptTarget(null)}>Close</button>
+              <button type="button" className="pr-print" onClick={() => window.print()}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2" /><rect x="6" y="14" width="12" height="7" rx="1" /></svg>
+                Print / Save as PDF
+              </button>
+            </div>
           </div>
         </div>
       )}
 
-      {receiptReport && <LabTestReceipt report={receiptReport} onClose={() => setReceiptReport(null)} />}
-      {fullReport && <LabReportView report={fullReport} onClose={() => setFullReport(null)} />}
+      {receiptReport && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setReceiptReport(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(13, 27, 54, 0.58)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            zIndex: 9999
+          }}
+        >
+          <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: '720px' }}>
+            <LabTestReceipt report={receiptReport} onClose={() => setReceiptReport(null)} />
+          </div>
+        </div>
+      )}
+      {fullReport && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setFullReport(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(13, 27, 54, 0.58)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            zIndex: 9999
+          }}
+        >
+          <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: '860px' }}>
+            <LabReportView report={fullReport} onClose={() => setFullReport(null)} />
+          </div>
+        </div>
+      )}
       {docModalKind && (
         <PatientDocumentModal
           kind={docModalKind}

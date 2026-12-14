@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { apiService } from '../services/api';
 import { LabTestReceipt } from '../components/LabTestReceipt';
 import { LabReportView } from '../components/LabReportView';
@@ -22,6 +23,7 @@ interface ReportItem {
 }
 
 export const ReportsPage: React.FC = () => {
+  const location = useLocation();
   const [invoiceInput, setInvoiceInput] = useState('');
   const [phoneInput, setPhoneInput] = useState('');
   const [hasSearched, setHasSearched] = useState(false);
@@ -113,11 +115,9 @@ export const ReportsPage: React.FC = () => {
     }
   ];
 
-  // Handle Private Lookup (Queries REST API backend with local fallback)
-  const handleSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanInvoice = invoiceInput.trim().toUpperCase();
-    const cleanPhone = phoneInput.trim();
+  const runLookup = async (rawInvoice: string, rawPhone: string) => {
+    const cleanInvoice = rawInvoice.trim().toUpperCase();
+    const cleanPhone = rawPhone.trim();
 
     if (!cleanInvoice || !cleanPhone) {
       setErrorMessage('Please enter BOTH your Invoice No. (or Patient ID) AND your registered Phone Number.');
@@ -138,9 +138,17 @@ export const ReportsPage: React.FC = () => {
       console.warn('API error, falling back to local database search', e);
     }
 
-    // Local fallback database matching
-    const found = reportsDatabase.filter(
-      r =>
+    let bookedReports: ReportItem[] = [];
+    try {
+      const raw = localStorage.getItem('ah_booked_reports');
+      if (raw) bookedReports = JSON.parse(raw);
+    } catch {
+      bookedReports = [];
+    }
+
+    const combined = [...bookedReports, ...reportsDatabase];
+    const found = combined.filter(
+      (r) =>
         (r.invoiceNo.toUpperCase() === cleanInvoice || r.id.toUpperCase() === cleanInvoice) &&
         r.phone === cleanPhone
     );
@@ -153,6 +161,23 @@ export const ReportsPage: React.FC = () => {
       setErrorMessage('No matching report found. Please verify that both Invoice No. and registered Mobile Number match your cash receipt.');
     }
     setHasSearched(true);
+  };
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const inv = params.get('invoice');
+    const ph = params.get('phone');
+    if (inv && ph) {
+      setInvoiceInput(inv);
+      setPhoneInput(ph);
+      runLookup(inv, ph);
+    }
+  }, [location.search]);
+
+  // Handle Private Lookup (Queries REST API backend with local fallback)
+  const handleSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await runLookup(invoiceInput, phoneInput);
   };
 
   const fillDemoCredentials = (invoice: string, phone: string) => {
@@ -419,8 +444,8 @@ export const ReportsPage: React.FC = () => {
 
       {/* INTERACTIVE LABORATORY REPORT MODAL */}
       {selectedReport && (
-        <div className="modal-backdrop" onClick={() => setSelectedReport(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(13,15,20,0.75)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', overflowY: 'auto', backdropFilter: 'blur(4px)' }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: '780px' }}>
+        <div className="modal-backdrop" onClick={() => setSelectedReport(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(13,27,54,0.58)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', backdropFilter: 'blur(4px)' }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: '860px' }}>
             <LabReportView report={selectedReport} onClose={() => setSelectedReport(null)} />
           </div>
         </div>

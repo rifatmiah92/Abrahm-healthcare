@@ -43,17 +43,20 @@ export const DoctorsPage: React.FC = () => {
     apiService.getDoctors().then((liveDocs: Doctor[]) => {
       if (liveDocs && liveDocs.length > 0) {
         setAllDoctors(
-          liveDocs.map((d) => ({
-            name: d.name,
-            spec: d.dept || d.spec,
-            exp: d.exp || '5 Yrs Exp.',
-            rating: d.rating || '4.8',
-            reviews: '100+',
-            image: imageMap[d.name] || drFarhan,
-            chamber: d.chamber || 'Room 201, 2nd Floor',
-            fee: d.fee || '৳ 1,200',
-            timeSlot: d.timeSlot || '05:00 PM - 09:00 PM'
-          }))
+          liveDocs.map((d) => {
+            const isCustomImg = d.image && (d.image.startsWith('data:') || d.image.startsWith('http://') || d.image.startsWith('https://'));
+            return {
+              name: d.name,
+              spec: d.dept || d.spec,
+              exp: d.exp || '5 Yrs Exp.',
+              rating: d.rating || '4.8',
+              reviews: '100+',
+              image: isCustomImg ? d.image! : (imageMap[d.name] || drFarhan),
+              chamber: d.chamber || 'Room 201, 2nd Floor',
+              fee: d.fee || '৳ 1,200',
+              timeSlot: d.timeSlot || '05:00 PM - 09:00 PM'
+            };
+          })
         );
       }
     });

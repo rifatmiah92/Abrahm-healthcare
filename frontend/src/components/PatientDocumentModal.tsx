@@ -138,15 +138,47 @@ export const PatientDocumentModal: React.FC<{
     <div
       role="dialog"
       aria-modal="true"
-      style={{ position: 'fixed', inset: 0, background: 'rgba(6,17,36,0.72)', zIndex: 9999, overflowY: 'auto', padding: '24px 14px 36px' }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        background: 'rgba(13, 27, 54, 0.58)',
+        backdropFilter: 'blur(4px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '16px',
+        zIndex: 9999
+      }}
     >
       <style>{`
-        .pd-sheet { max-width: 834px; margin: 0 auto; background: #FFFFFF; padding: 20px; border-radius: 16px; box-shadow: 0 18px 44px rgba(6,17,36,0.34); }
-        .pd-bar {
-          margin-top: 14px; display: flex; justify-content: space-between; align-items: center;
-          gap: 12px; flex-wrap: wrap; background: #0B1B36; color: #fff; padding: 12px 18px; border-radius: 12px;
+        .pd-modal {
+          background: #fff;
+          border-radius: 20px;
+          width: 100%;
+          max-width: 860px;
+          max-height: 92vh;
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+          box-shadow: 0 24px 60px rgba(13, 27, 54, 0.35);
+          animation: pdPop 0.2s ease-out;
         }
-        .pd-paper { background: #fff; max-width: 794px; min-height: 980px; margin: 0 auto; display: flex; flex-direction: column; overflow: hidden; color: #0F172A; font-size: 13.5px; line-height: 1.48; border: 1px solid rgba(15, 23, 42, 0.28); }
+        @keyframes pdPop { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
+        .pd-mbar { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 14px 22px; border-bottom: 1px solid #e3e7ef; background: #fff; }
+        .pd-mbar h3 { font-size: 15.5px; font-weight: 700; color: #0B1B36; margin: 0; }
+        .pd-mbar p { font-size: 12px; color: #6b7690; margin: 2px 0 0; }
+        .pd-mx { width: 34px; height: 34px; border-radius: 50%; border: 0; background: #f1f3f8; color: #14213d; display: grid; place-items: center; cursor: pointer; }
+        .pd-mx:hover { background: #e2e6ef; }
+        .pd-scroll { overflow: auto; background: #f3f5f9; padding: 22px 16px; flex: 1; }
+        .pd-actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 14px 20px; border-top: 1px solid #e3e7ef; background: #fff; }
+        .pd-ghost { background: transparent; border: 0; color: #6b7690; font-weight: 600; font-size: 13.5px; padding: 10px 16px; border-radius: 10px; cursor: pointer; }
+        .pd-ghost:hover { background: #f1f3f8; color: #14213d; }
+        .pd-print { display: inline-flex; align-items: center; gap: 8px; border: 0; background: #0d1b36; color: #fff; font-weight: 700; font-size: 13.5px; padding: 11px 20px; border-radius: 10px; cursor: pointer; }
+        .pd-print:hover { background: #16294f; }
+        .pd-paper { background: #fff; max-width: 794px; min-height: 980px; margin: 0 auto; display: flex; flex-direction: column; overflow: hidden; color: #0F172A; font-size: 13.5px; line-height: 1.48; border: 1px solid #d7dfe9; box-shadow: 0 4px 18px rgba(13,27,54,0.08); }
         .pd-paper.sm { max-width: 560px; min-height: 0; }
         .pd-paper.th { max-width: 330px; min-height: 0; font-family: "Courier New", monospace; font-size: 12.5px; padding: 18px 16px; line-height: 1.45; }
         .pd-paper.id { background: none; box-shadow: none; border: 0; min-height: 0; max-width: 760px; flex-direction: row; flex-wrap: wrap; gap: 22px; justify-content: center; padding: 20px 0; }
@@ -180,22 +212,37 @@ export const PatientDocumentModal: React.FC<{
         .pd-idcard.k { background: #fff; color: #0F172A; padding: 14px 18px; border: 1px solid #CBD5E1; font-size: 12px; }
         .pd-th-r { display: flex; justify-content: space-between; gap: 8px; }
         .pd-th-dl { border-top: 1px dashed #222; margin: 8px 0; }
-        @page { size: A4; margin: 6mm; }
+        @page { size: A4; margin: 5mm; }
         @media print {
-          html, body, #root { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+          html, body { width: 100% !important; height: 99vh !important; max-height: 99vh !important; overflow: hidden !important; background: #fff !important; margin: 0 !important; padding: 0 !important; }
           body * { visibility: hidden !important; }
-          .pd-bar { display: none !important; }
+          .pd-overlay, .pd-modal, .pd-scroll { position: static !important; background: none !important; backdrop-filter: none !important; padding: 0 !important; box-shadow: none !important; max-height: none !important; overflow: visible !important; display: block !important; border-radius: 0 !important; }
+          .pd-mbar, .pd-actions { display: none !important; }
           .pd-paper, .pd-paper * { visibility: visible !important; }
           .pd-paper {
             position: fixed !important; left: 0 !important; right: 0 !important; top: 0 !important;
-            margin: 0 auto !important; box-shadow: none !important; min-height: 0 !important;
+            margin: 0 auto !important; box-shadow: none !important;
           }
-          .pd-paper:not(.sm):not(.th):not(.id) { width: 100% !important; max-width: none !important; min-height: 274mm !important; }
+          .pd-paper:not(.sm):not(.th):not(.id) {
+            width: 100% !important; max-width: none !important;
+            height: 98vh !important; min-height: 98vh !important; max-height: 98vh !important;
+          }
           * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
         }
       `}</style>
 
-      <div className="pd-sheet">
+      <div className="pd-modal">
+        <div className="pd-mbar">
+          <div>
+            <h3>{meta.label}</h3>
+            <p>{hospital.name} · {P.n} ({P.id})</p>
+          </div>
+          <button type="button" className="pd-mx" onClick={onClose} aria-label="Close">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+
+        <div className="pd-scroll">
       <div className={`pd-paper ${meta.cls || ''}`}>
         {kind === 'apt' && (
           <>
@@ -511,18 +558,15 @@ export const PatientDocumentModal: React.FC<{
           </>
         )}
       </div>
+        </div>
 
-      <div className="pd-bar">
-        <span style={{ fontWeight: 700, fontSize: '15px' }}>{meta.label}</span>
-        <div style={{ display: 'flex', gap: '10px' }}>
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => window.print()}>
+        <div className="pd-actions">
+          <button type="button" className="pd-ghost" onClick={onClose}>Close</button>
+          <button type="button" className="pd-print" onClick={() => window.print()}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2" /><rect x="6" y="14" width="12" height="7" rx="1" /></svg>
             Print / Save as PDF
           </button>
-          <button type="button" className="btn btn-ghost btn-sm" style={{ background: '#fff', color: '#0B1B36' }} onClick={onClose}>
-            Close
-          </button>
         </div>
-      </div>
       </div>
     </div>
   );

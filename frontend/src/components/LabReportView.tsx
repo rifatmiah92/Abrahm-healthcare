@@ -38,19 +38,51 @@ export const LabReportView: React.FC<LabReportViewProps> = ({ report, onClose })
   const ageText = report.patientAge ? report.patientAge.replace(/yrs?/i, 'years').trim() : '34 years';
 
   return (
-    <div className="pt-lr-wrap">
+    <div className="pt-lr-modal" role="dialog" aria-modal="true" aria-label="Laboratory Report">
       <style>{`
-        .pt-lr-wrap { max-width: 760px; margin: 0 auto; }
+        .pt-lr-modal {
+          background: #ffffff;
+          border-radius: 20px;
+          width: 100%;
+          max-width: 860px;
+          max-height: 94vh;
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+          box-shadow: 0 24px 60px rgba(13, 27, 54, 0.35);
+          margin: 0 auto;
+        }
+        .pt-lr-mbar {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 14px 16px 14px 22px;
+          border-bottom: 1px solid #e3e7ef;
+          background: #fff;
+        }
+        .pt-lr-mbar h3 { font-size: 15.5px; font-weight: 700; color: #0B1B36; margin: 0; }
+        .pt-lr-mbar p { font-size: 12px; color: #64748B; margin: 2px 0 0; }
+        .pt-lr-mx {
+          width: 34px; height: 34px; border-radius: 50%; border: 0;
+          background: #f1f3f8; color: #14213d; display: grid; place-items: center; cursor: pointer;
+        }
+        .pt-lr-mx:hover { background: #e2e6ef; }
+        .pt-lr-scroll { overflow: auto; background: #f3f5f9; padding: 22px 16px; flex: 1; }
         .pt-lr-receipt {
           position: relative;
           background: #ffffff;
           width: 100%;
-          border-radius: 10px;
-          box-shadow: 0 14px 36px rgba(11, 27, 54, 0.14);
+          max-width: 794px;
+          min-height: 960px;
+          margin: 0 auto;
+          border: 1px solid #d7dfe9;
+          box-shadow: 0 4px 18px rgba(13, 27, 54, 0.08);
+          display: flex;
+          flex-direction: column;
           overflow: hidden;
-          padding-bottom: 14px;
+          padding-bottom: 18px;
         }
-        .pt-lr-in { position: relative; z-index: 1; padding: 6px 28px 4px; }
+        .pt-lr-in { position: relative; z-index: 1; padding: 10px 30px 6px; flex: 1; display: flex; flex-direction: column; }
         .pt-lr-rh { display: flex; align-items: center; gap: 14px; padding: 12px 0 10px; border-bottom: 2px solid #0B1B36; }
         .pt-lr-rh img { height: 46px; background: #0B1B36; padding: 6px 8px; border-radius: 10px; }
         .pt-lr-rh h2 { margin: 0; font-size: 1.35rem; color: #0B1B36; font-family: Outfit, sans-serif; }
@@ -94,46 +126,66 @@ export const LabReportView: React.FC<LabReportViewProps> = ({ report, onClose })
         .pt-lr-sumb { margin-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.78rem; color: #64748B; }
         .pt-lr-sumb b { color: #0B1B36; }
         .pt-lr-lg2 { display: flex; gap: 12px; font-size: 0.72rem; }
-        .pt-lr-sigs { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 24px; }
+        .pt-lr-sigs { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: auto; padding-top: 32px; }
         .pt-lr-sigs div { border-top: 1.5px solid #0B1B36; padding-top: 4px; text-align: center; font-size: 0.74rem; color: #64748B; }
         .pt-lr-sigs b { display: block; color: #0B1B36; font-size: 0.82rem; }
-        .pt-lr-note { margin-top: 10px; font-size: 0.72rem; color: #64748B; }
-        .pt-lr-bar { margin-top: 8px; border-top: 1px solid #E2E8F0; padding-top: 6px; text-align: center; font-size: 0.68rem; color: #64748B; }
-        .pt-lr-actions { display: flex; gap: 12px; justify-content: center; margin-top: 16px; }
-        @media (max-width: 640px) { .pt-lr-cols, .pt-lr-sigs { grid-template-columns: 1fr; } .pt-lr-in { padding: 0 16px; } }
-        @page { size: A4; margin: 8mm; }
+        .pt-lr-note { margin-top: 12px; font-size: 0.74rem; color: #64748B; }
+        .pt-lr-bar { margin-top: 10px; border-top: 1px solid #E2E8F0; padding-top: 8px; text-align: center; font-size: 0.7rem; color: #64748B; }
+        .pt-lr-actions { display: flex; gap: 10px; justify-content: flex-end; align-items: center; padding: 14px 20px; border-top: 1px solid #e3e7ef; background: #fff; }
+        .pt-lr-ghost { background: transparent; border: 0; color: #6b7690; font-weight: 600; font-size: 13.5px; padding: 10px 16px; border-radius: 10px; cursor: pointer; }
+        .pt-lr-ghost:hover { background: #f1f3f8; color: #14213d; }
+        .pt-lr-print { display: inline-flex; align-items: center; gap: 8px; border: 0; background: #0d1b36; color: #fff; font-weight: 700; font-size: 13.5px; padding: 11px 20px; border-radius: 10px; cursor: pointer; }
+        .pt-lr-print:hover { background: #16294f; }
+        @media (max-width: 640px) { .pt-lr-cols, .pt-lr-sigs { grid-template-columns: 1fr; } .pt-lr-in { padding: 8px 16px; } }
+        @page { size: A4; margin: 5mm; }
         @media print {
-          html, body, #root {
-            height: 275mm !important;
-            max-height: 275mm !important;
+          html, body {
+            width: 100% !important;
+            height: 99vh !important;
+            max-height: 99vh !important;
             overflow: hidden !important;
             background: #ffffff !important;
             padding: 0 !important;
             margin: 0 !important;
           }
           body * { visibility: hidden !important; }
+          .pt-lr-modal, .pt-lr-scroll { position: static !important; background: none !important; padding: 0 !important; box-shadow: none !important; max-height: none !important; overflow: visible !important; display: block !important; border-radius: 0 !important; }
+          .pt-lr-mbar, .pt-lr-actions { display: none !important; }
           .pt-lr-receipt, .pt-lr-receipt * { visibility: visible !important; }
           .pt-lr-receipt {
             position: fixed !important;
             left: 0 !important;
+            right: 0 !important;
             top: 0 !important;
             width: 100% !important;
             max-width: none !important;
+            height: 98vh !important;
+            min-height: 98vh !important;
+            max-height: 98vh !important;
             margin: 0 !important;
-            padding-bottom: 6px !important;
             box-shadow: none !important;
-            border: none !important;
+            border: 1px solid #d7dfe9 !important;
             border-radius: 0 !important;
-            zoom: 0.92;
-            page-break-inside: avoid !important;
-            break-inside: avoid !important;
-            page-break-after: avoid !important;
-            break-after: avoid !important;
           }
           * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
         }
       `}</style>
 
+      <div className="pt-lr-mbar">
+        <div>
+          <h3>Laboratory Report</h3>
+          <p>{report.invoiceNo} · {report.testName}</p>
+        </div>
+        {onClose && (
+          <button type="button" className="pt-lr-mx" onClick={onClose} aria-label="Close">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        )}
+      </div>
+
+      <div className="pt-lr-scroll">
       <article className="pt-lr-receipt">
         <div className="pt-lr-in">
           <header className="pt-lr-rh">
@@ -229,16 +281,21 @@ export const LabReportView: React.FC<LabReportViewProps> = ({ report, onClose })
           <div className="pt-lr-bar">This is a computer generated report &middot; Abraham Healthcare</div>
         </div>
       </article>
+      </div>
 
       <div className="pt-lr-actions">
-        <button type="button" onClick={() => window.print()} className="btn btn-primary">
-          Print / Save PDF
-        </button>
         {onClose && (
-          <button type="button" onClick={onClose} className="btn btn-ghost">
-            Close Report
+          <button type="button" onClick={onClose} className="pt-lr-ghost">
+            Close
           </button>
         )}
+        <button type="button" onClick={() => window.print()} className="pt-lr-print">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+            <rect x="6" y="14" width="12" height="8" />
+          </svg>
+          Print / Save as PDF
+        </button>
       </div>
     </div>
   );

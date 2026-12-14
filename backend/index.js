@@ -32,7 +32,7 @@ app.use(
     credentials: true
   })
 );
-app.use(express.json());
+app.use(express.json({ limit: '5mb' }));
 
 // Initialize PostgreSQL Schema & Data Seeding
 initDb();
@@ -211,8 +211,8 @@ app.post('/api/auth/register', async (req, res) => {
     }
 
     await query(
-      'INSERT INTO users (id, name, email, phone, password, role) VALUES ($1, $2, $3, $4, $5, $6);',
-      [userId, name.trim(), cleanEmail, phone.trim(), hashedPassword, userRole]
+      'INSERT INTO users (id, name, email, phone, password, display_password, role) VALUES ($1, $2, $3, $4, $5, $6, $7);',
+      [userId, name.trim(), cleanEmail, phone.trim(), hashedPassword, password, userRole]
     );
 
     const newUser = { id: userId, name: name.trim(), email: cleanEmail, phone: phone.trim(), role: userRole };
@@ -223,7 +223,7 @@ app.post('/api/auth/register', async (req, res) => {
     if (data.users.some((u) => u.email.toLowerCase() === cleanEmail)) {
       return res.status(400).json({ success: false, error: 'An account with this email already exists.' });
     }
-    const newUser = { id: userId, name: name.trim(), email: cleanEmail, phone: phone.trim(), password: hashedPassword, role: userRole, createdAt: new Date().toISOString() };
+    const newUser = { id: userId, name: name.trim(), email: cleanEmail, phone: phone.trim(), password: hashedPassword, display_password: password, role: userRole, createdAt: new Date().toISOString() };
     data.users.push(newUser);
     writeLocalData(data);
 
@@ -240,11 +240,14 @@ app.get('/api/auth/me', authenticateToken, (req, res) => {
 // --- USER & STAFF MANAGEMENT (ADMIN ONLY) ---
 app.get('/api/users', authenticateToken, requireRole('admin'), async (req, res) => {
   try {
-    const result = await query('SELECT id, name, email, phone, role, department, created_at FROM users ORDER BY created_at DESC;');
+    const result = await query('SELECT id, name, email, phone, role, department, display_password AS "plainPassword", created_at FROM users ORDER BY created_at DESC;');
     res.json({ success: true, users: result.rows });
   } catch (err) {
     const data = readLocalData();
-    const safeUsers = data.users.map(({ password: _, ...u }) => u);
+    const safeUsers = data.users.map(({ password: _, display_password, ...u }) => ({
+      ...u,
+      plainPassword: display_password || null
+    }));
     res.json({ success: true, users: safeUsers });
   }
 });
@@ -268,13 +271,52 @@ app.post('/api/users', authenticateToken, requireRole('admin'), async (req, res)
       return res.status(400).json({ success: false, error: 'An account with this email already exists.' });
     }
     await query(
-      'INSERT INTO users (id, name, email, phone, password, role, department) VALUES ($1, $2, $3, $4, $5, $6, $7);',
-      [userId, name.trim(), cleanEmail, phone.trim(), hashedPassword, role, department || null]
+      'INSERT INTO users (id, name, email, phone, password, display_password, role, department) VALUES ($1, $2, $3, $4, $5, $6, $7, $8);',
+      [userId, name.trim(), cleanEmail, phone.trim(), hashedPassword, password, role, department || null]
     );
-    const created = { id: userId, name: name.trim(), email: cleanEmail, phone: phone.trim(), role, department: department || null };
+    const created = { id: userId, name: name.trim(), email: cleanEmail, phone: phone.trim(), role, department: department || null, plainPassword: password };
     return res.status(201).json({ success: true, user: created });
   } catch (err) {
-    return res.status(500).json({ success: false, error: 'Failed to create user account.' });
+    try {
+      const data = readLocalData();
+      if (data.users.some((u) => u.email.toLowerCase() === cleanEmail)) {
+        return res.status(400).json({ success: false, error: 'An account with this email already exists.' });
+      }
+      const newUser = { id: userId, name: name.trim(), email: cleanEmail, phone: phone.trim(), password: hashedPassword, display_password: password, role, department: department || null, created_at: new Date().toISOString() };
+      data.users.push(newUser);
+      writeLocalData(data);
+      const { password: _, display_password, ...safe } = newUser;
+      return res.status(201).json({ success: true, user: { ...safe, plainPassword: display_password } });
+    } catch {
+      return res.status(500).json({ success: false, error: 'Failed to create user account.' });
+    }
+  }
+});
+
+app.delete('/api/users/:id', authenticateToken, requireRole('admin'), async (req, res) => {
+  const targetId = req.params.id;
+  if (req.user && req.user.id === targetId) {
+    return res.status(400).json({ success: false, error: 'You cannot delete your own active administrator account.' });
+  }
+  try {
+    const result = await query('DELETE FROM users WHERE id = $1 RETURNING id;', [targetId]);
+    if (result.rows.length === 0) {
+      return res.status(404).json({ success: false, error: 'User account not found.' });
+    }
+    return res.json({ success: true });
+  } catch (err) {
+    try {
+      const data = readLocalData();
+      const idx = data.users.findIndex((u) => u.id === targetId);
+      if (idx === -1) {
+        return res.status(404).json({ success: false, error: 'User account not found.' });
+      }
+      data.users.splice(idx, 1);
+      writeLocalData(data);
+      return res.json({ success: true });
+    } catch {
+      return res.status(500).json({ success: false, error: 'Failed to delete user account.' });
+    }
   }
 });
 
@@ -291,12 +333,13 @@ app.get('/api/doctors', async (req, res) => {
 });
 
 app.post('/api/doctors', authenticateToken, requireRole('admin'), async (req, res) => {
-  const { name, spec, dept, degrees, exp, chamber, fee, timeSlot, availableDays } = req.body;
+  const { name, spec, dept, degrees, exp, image, chamber, fee, timeSlot, availableDays } = req.body;
   if (!name || !spec || !dept) {
     return res.status(400).json({ success: false, error: 'Doctor name, specialty, and department are required.' });
   }
 
   const docId = `doc-${Date.now().toString().slice(-5)}`;
+  const docImage = image && String(image).trim() ? String(image).trim() : '/assets/Dr. Farhan Ahmed.jpeg';
   try {
     await query(
       `INSERT INTO doctors (id, name, spec, dept, degrees, exp, image, chamber, fee, rating, available_days, time_slot)
@@ -308,7 +351,7 @@ app.post('/api/doctors', authenticateToken, requireRole('admin'), async (req, re
         dept.trim(),
         degrees || 'MBBS, FCPS',
         exp || '5 Yrs Exp.',
-        '/assets/Dr. Farhan Ahmed.jpeg',
+        docImage,
         chamber || 'Room 201, 2nd Floor',
         fee || '৳ 1,200',
         '4.8',
@@ -319,12 +362,90 @@ app.post('/api/doctors', authenticateToken, requireRole('admin'), async (req, re
     const result = await query('SELECT * FROM doctors WHERE id = $1;', [docId]);
     res.status(201).json({ success: true, doctor: mapDoctorRow(result.rows[0]) });
   } catch (err) {
-    res.status(500).json({ success: false, error: 'Failed to add doctor.' });
+    try {
+      const data = readLocalData();
+      const newDoc = {
+        id: docId,
+        name: name.trim(),
+        spec: spec.trim(),
+        dept: dept.trim(),
+        degrees: degrees || 'MBBS, FCPS',
+        exp: exp || '5 Yrs Exp.',
+        image: docImage,
+        chamber: chamber || 'Room 201, 2nd Floor',
+        fee: fee || '৳ 1,200',
+        rating: '4.8',
+        availableDays: availableDays || ['Saturday', 'Monday', 'Wednesday'],
+        timeSlot: timeSlot || '05:00 PM - 09:00 PM'
+      };
+      data.doctors.push(newDoc);
+      writeLocalData(data);
+      res.status(201).json({ success: true, doctor: newDoc });
+    } catch {
+      res.status(500).json({ success: false, error: 'Failed to add doctor.' });
+    }
+  }
+});
+
+app.post('/api/doctors/sync-profile', authenticateToken, requireRole('admin', 'doctor'), async (req, res) => {
+  const { name, dept, image } = req.body;
+  if (!name || !image) {
+    return res.status(400).json({ success: false, error: 'Doctor name and image are required.' });
+  }
+  const cleanName = String(name).trim();
+  const cleanDept = String(dept || 'Medicine').trim();
+  const cleanImage = String(image).trim();
+
+  try {
+    const existing = await query('SELECT * FROM doctors WHERE LOWER(name) = LOWER($1) LIMIT 1;', [cleanName]);
+    if (existing.rows.length > 0) {
+      const id = existing.rows[0].id;
+      await query('UPDATE doctors SET image = $1 WHERE id = $2;', [cleanImage, id]);
+      const updated = await query('SELECT * FROM doctors WHERE id = $1;', [id]);
+      return res.json({ success: true, doctor: mapDoctorRow(updated.rows[0]) });
+    }
+    const docId = `doc-${Date.now().toString().slice(-5)}`;
+    await query(
+      `INSERT INTO doctors (id, name, spec, dept, degrees, exp, image, chamber, fee, rating, available_days, time_slot)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12);`,
+      [docId, cleanName, cleanDept, cleanDept, 'MBBS, FCPS', '8 Yrs Exp.', cleanImage, 'Room 302, 3rd Floor', '৳ 1,200', '4.9', JSON.stringify(['Saturday', 'Monday', 'Wednesday']), '09:00 AM - 01:00 PM']
+    );
+    const created = await query('SELECT * FROM doctors WHERE id = $1;', [docId]);
+    return res.status(201).json({ success: true, doctor: mapDoctorRow(created.rows[0]) });
+  } catch (err) {
+    try {
+      const data = readLocalData();
+      const idx = data.doctors.findIndex((d) => d.name.toLowerCase() === cleanName.toLowerCase());
+      if (idx !== -1) {
+        data.doctors[idx].image = cleanImage;
+        writeLocalData(data);
+        return res.json({ success: true, doctor: data.doctors[idx] });
+      }
+      const newDoc = {
+        id: `doc-${Date.now().toString().slice(-5)}`,
+        name: cleanName,
+        spec: cleanDept,
+        dept: cleanDept,
+        degrees: 'MBBS, FCPS',
+        exp: '8 Yrs Exp.',
+        image: cleanImage,
+        chamber: 'Room 302, 3rd Floor',
+        fee: '৳ 1,200',
+        rating: '4.9',
+        availableDays: ['Saturday', 'Monday', 'Wednesday'],
+        timeSlot: '09:00 AM - 01:00 PM'
+      };
+      data.doctors.push(newDoc);
+      writeLocalData(data);
+      return res.status(201).json({ success: true, doctor: newDoc });
+    } catch {
+      return res.status(500).json({ success: false, error: 'Failed to sync doctor profile photo.' });
+    }
   }
 });
 
 app.patch('/api/doctors/:id', authenticateToken, requireRole('admin', 'doctor'), async (req, res) => {
-  const { name, spec, dept, degrees, exp, chamber, fee, timeSlot, availableDays } = req.body;
+  const { name, spec, dept, degrees, exp, image, chamber, fee, timeSlot, availableDays } = req.body;
   try {
     const existing = await query('SELECT * FROM doctors WHERE id = $1;', [req.params.id]);
     if (existing.rows.length === 0) {
@@ -333,14 +454,15 @@ app.patch('/api/doctors/:id', authenticateToken, requireRole('admin', 'doctor'),
     const cur = existing.rows[0];
     await query(
       `UPDATE doctors
-       SET name = $1, spec = $2, dept = $3, degrees = $4, exp = $5, chamber = $6, fee = $7, time_slot = $8, available_days = $9
-       WHERE id = $10;`,
+       SET name = $1, spec = $2, dept = $3, degrees = $4, exp = $5, image = $6, chamber = $7, fee = $8, time_slot = $9, available_days = $10
+       WHERE id = $11;`,
       [
         name !== undefined ? String(name).trim() : cur.name,
         spec !== undefined ? String(spec).trim() : cur.spec,
         dept !== undefined ? String(dept).trim() : cur.dept,
         degrees !== undefined ? String(degrees).trim() : cur.degrees,
         exp !== undefined ? String(exp).trim() : cur.exp,
+        image !== undefined ? String(image).trim() : cur.image,
         chamber !== undefined ? String(chamber).trim() : cur.chamber,
         fee !== undefined ? String(fee).trim() : cur.fee,
         timeSlot !== undefined ? String(timeSlot).trim() : cur.time_slot,
@@ -351,7 +473,16 @@ app.patch('/api/doctors/:id', authenticateToken, requireRole('admin', 'doctor'),
     const updated = await query('SELECT * FROM doctors WHERE id = $1;', [req.params.id]);
     res.json({ success: true, doctor: mapDoctorRow(updated.rows[0]) });
   } catch (err) {
-    res.status(500).json({ success: false, error: 'Failed to update doctor.' });
+    try {
+      const data = readLocalData();
+      const idx = data.doctors.findIndex((d) => d.id === req.params.id);
+      if (idx === -1) return res.status(404).json({ success: false, error: 'Doctor not found.' });
+      data.doctors[idx] = { ...data.doctors[idx], ...req.body };
+      writeLocalData(data);
+      res.json({ success: true, doctor: data.doctors[idx] });
+    } catch {
+      res.status(500).json({ success: false, error: 'Failed to update doctor.' });
+    }
   }
 });
 
@@ -530,6 +661,77 @@ app.get('/api/reports/search', async (req, res) => {
   }
 });
 
+app.post('/api/reports/book', async (req, res) => {
+  const r = req.body;
+  if (!r.invoiceNo || !r.patientName || !r.phone || !r.testName) {
+    return res.status(400).json({ success: false, error: 'Invoice No, Patient Name, Phone, and Test Name are required.' });
+  }
+  const reportId = r.id || `PT-${Math.floor(10000 + Math.random() * 90000)}`;
+  const today = r.date || new Date().toISOString().split('T')[0];
+
+  try {
+    await query(
+      `INSERT INTO reports (id, invoice_no, patient_name, patient_age, patient_gender, phone, doctor, department, test_name, date, status, results, summary, pathologist)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'Processing', $11, $12, $13);`,
+      [
+        reportId,
+        r.invoiceNo,
+        r.patientName,
+        r.patientAge || '34 Yrs',
+        r.patientGender || 'Male',
+        r.phone,
+        r.doctor || 'Lab & Diagnostic Center',
+        r.department || 'Diagnostics & Pathology',
+        r.testName,
+        today,
+        JSON.stringify([]),
+        r.summary || 'Sample scheduled / awaiting laboratory test result.',
+        r.pathologist || 'Dr. Shabnam Rahman (Chief Pathologist)'
+      ]
+    );
+    return res.status(201).json({
+      success: true,
+      report: {
+        id: reportId,
+        invoiceNo: r.invoiceNo,
+        patientName: r.patientName,
+        patientAge: r.patientAge || '34 Yrs',
+        patientGender: r.patientGender || 'Male',
+        phone: r.phone,
+        doctor: r.doctor || 'Lab & Diagnostic Center',
+        department: r.department || 'Diagnostics & Pathology',
+        testName: r.testName,
+        date: today,
+        status: 'Processing',
+        results: [],
+        summary: r.summary || 'Sample scheduled / awaiting laboratory test result.',
+        pathologist: r.pathologist || 'Dr. Shabnam Rahman (Chief Pathologist)'
+      }
+    });
+  } catch (err) {
+    const data = readLocalData();
+    const newReport = {
+      id: reportId,
+      invoiceNo: r.invoiceNo,
+      patientName: r.patientName,
+      patientAge: r.patientAge || '34 Yrs',
+      patientGender: r.patientGender || 'Male',
+      phone: r.phone,
+      doctor: r.doctor || 'Lab & Diagnostic Center',
+      department: r.department || 'Diagnostics & Pathology',
+      testName: r.testName,
+      date: today,
+      status: 'Processing',
+      results: [],
+      summary: r.summary || 'Sample scheduled / awaiting laboratory test result.',
+      pathologist: r.pathologist || 'Dr. Shabnam Rahman (Chief Pathologist)'
+    };
+    data.reports.unshift(newReport);
+    writeLocalData(data);
+    return res.status(201).json({ success: true, report: newReport });
+  }
+});
+
 app.post('/api/reports', authenticateToken, requireRole('admin', 'staff'), async (req, res) => {
   const r = req.body;
   if (!r.invoiceNo || !r.patientName || !r.phone) {
@@ -586,19 +788,48 @@ app.post('/api/reports', authenticateToken, requireRole('admin', 'staff'), async
   }
 });
 
-app.patch('/api/reports/:id', authenticateToken, requireRole('admin', 'staff'), async (req, res) => {
-  const { status } = req.body;
-  if (!['Completed', 'Processing'].includes(status)) {
+app.patch('/api/reports/:id', authenticateToken, requireRole('admin', 'staff', 'doctor'), async (req, res) => {
+  const { status, results, summary, pathologist, testName } = req.body;
+  if (status && !['Completed', 'Processing'].includes(status)) {
     return res.status(400).json({ success: false, error: 'Status must be Completed or Processing.' });
   }
   try {
-    const result = await query('UPDATE reports SET status = $1 WHERE id = $2 RETURNING *;', [status, req.params.id]);
-    if (result.rows.length === 0) {
+    const existing = await query('SELECT * FROM reports WHERE id = $1;', [req.params.id]);
+    if (existing.rows.length === 0) {
       return res.status(404).json({ success: false, error: 'Report not found.' });
     }
+    const cur = existing.rows[0];
+    const nextStatus = status || cur.status;
+    const nextResults = results !== undefined ? JSON.stringify(results) : JSON.stringify(cur.results || []);
+    const nextSummary = summary !== undefined ? summary : cur.summary;
+    const nextPathologist = pathologist !== undefined ? pathologist : cur.pathologist;
+    const nextTestName = testName !== undefined ? testName : cur.test_name;
+
+    const result = await query(
+      `UPDATE reports
+       SET status = $1, results = $2, summary = $3, pathologist = $4, test_name = $5
+       WHERE id = $6 RETURNING *;`,
+      [nextStatus, nextResults, nextSummary, nextPathologist, nextTestName, req.params.id]
+    );
     return res.json({ success: true, report: mapReportRow(result.rows[0]) });
   } catch (err) {
-    return res.status(500).json({ success: false, error: 'Failed to update report status.' });
+    try {
+      const data = readLocalData();
+      const idx = data.reports.findIndex((r) => r.id === req.params.id);
+      if (idx === -1) return res.status(404).json({ success: false, error: 'Report not found.' });
+      data.reports[idx] = {
+        ...data.reports[idx],
+        ...(status ? { status } : {}),
+        ...(results !== undefined ? { results } : {}),
+        ...(summary !== undefined ? { summary } : {}),
+        ...(pathologist !== undefined ? { pathologist } : {}),
+        ...(testName !== undefined ? { testName } : {})
+      };
+      writeLocalData(data);
+      return res.json({ success: true, report: data.reports[idx] });
+    } catch {
+      return res.status(500).json({ success: false, error: 'Failed to update report.' });
+    }
   }
 });
 

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { apiService } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import { AppointmentReceipt } from '../components/AppointmentReceipt';
 
 import drFarhan from '../../image/Dr. Farhan Ahmed.jpeg';
@@ -24,6 +25,7 @@ interface DoctorInfo {
 
 export const AppointmentPage: React.FC = () => {
   const location = useLocation();
+  const { user } = useAuth();
   const [submitted, setSubmitted] = useState(false);
   const [serialNo, setSerialNo] = useState<number>(14);
   const [receiptNo, setReceiptNo] = useState<string>('APT-10001');
@@ -112,17 +114,20 @@ export const AppointmentPage: React.FC = () => {
     apiService.getDoctors().then((liveDocs) => {
       if (liveDocs && liveDocs.length > 0) {
         setDoctorsList(
-          liveDocs.map((d) => ({
-            name: d.name,
-            spec: d.spec,
-            dept: d.dept || d.spec,
-            degrees: d.degrees || 'MBBS, FCPS',
-            exp: d.exp || '5 Yrs Exp.',
-            image: imageMap[d.name] || drFarhan,
-            chamber: d.chamber || 'Room 201, 2nd Floor',
-            fee: d.fee || '৳ 1,200',
-            rating: d.rating || '4.8'
-          }))
+          liveDocs.map((d) => {
+            const isCustomImg = d.image && (d.image.startsWith('data:') || d.image.startsWith('http://') || d.image.startsWith('https://'));
+            return {
+              name: d.name,
+              spec: d.spec,
+              dept: d.dept || d.spec,
+              degrees: d.degrees || 'MBBS, FCPS',
+              exp: d.exp || '5 Yrs Exp.',
+              image: isCustomImg ? d.image! : (imageMap[d.name] || drFarhan),
+              chamber: d.chamber || 'Room 201, 2nd Floor',
+              fee: d.fee || '৳ 1,200',
+              rating: d.rating || '4.8'
+            };
+          })
         );
       }
     });
@@ -140,6 +145,28 @@ export const AppointmentPage: React.FC = () => {
     time: 'Evening (06:00 PM - 09:00 PM)',
     notes: '',
   });
+
+  // Auto-fill patient details from Patient Portal profile (leave Symptoms empty & mandatory)
+  useEffect(() => {
+    if (!user) return;
+    let savedProfile: { name?: string; age?: string; gender?: string; phone?: string; email?: string } = {};
+    try {
+      const byId = localStorage.getItem(`ah_patient_profile_${user.id}`);
+      const byEmail = user.email ? localStorage.getItem(`ah_patient_profile_email_${user.email.toLowerCase()}`) : null;
+      const raw = byId || byEmail;
+      if (raw) savedProfile = JSON.parse(raw);
+    } catch {
+      savedProfile = {};
+    }
+    setFormData((prev) => ({
+      ...prev,
+      name: prev.name || savedProfile.name || user.name || '',
+      phone: prev.phone || savedProfile.phone || user.phone || '',
+      email: prev.email || savedProfile.email || user.email || '',
+      age: prev.age || savedProfile.age || '',
+      gender: savedProfile.gender || prev.gender
+    }));
+  }, [user]);
 
   // URL Query parameter doctor pre-selection
   useEffect(() => {
@@ -426,9 +453,10 @@ export const AppointmentPage: React.FC = () => {
                     </div>
 
                     <div style={{ gridColumn: '1 / -1' }}>
-                      <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--navy-900)', marginBottom: '6px' }}>Symptoms / Additional Health Notes</label>
+                      <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: 'var(--navy-900)', marginBottom: '6px' }}>Symptoms / Reason for Visit * (Mandatory)</label>
                       <textarea
                         rows={3}
+                        required
                         placeholder="Describe briefly your symptoms or reason for visit..."
                         value={formData.notes}
                         onChange={(e) => setFormData({ ...formData, notes: e.target.value })}

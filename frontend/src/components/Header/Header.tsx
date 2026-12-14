@@ -13,22 +13,6 @@ export const Header: React.FC = () => {
 
   return (
     <>
-      {/* TOP EMERGENCY ANNOUNCEMENT BAR */}
-      <div className="top-nav-bar">
-        <div className="wrap" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px' }}>
-          <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
-            <span>📞 Emergency 24/7 Hotline: <b style={{ color: 'var(--gold)' }}>999</b></span>
-            <span className="hide-mobile">📍 Gulshan-2, Dhaka 1212</span>
-            <span className="hide-mobile">⏰ OPD Consultation: Daily 8:00 AM - 10:00 PM</span>
-          </div>
-          <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
-            <a href="tel:+880999123456" style={{ color: 'var(--gold)', fontWeight: 600 }}>Helpdesk: +880 999 123 456</a>
-            <span style={{ opacity: 0.4 }}>|</span>
-            <Link to="/reports" style={{ color: '#fff', textDecoration: 'underline' }}>Patient Lab Reports</Link>
-          </div>
-        </div>
-      </div>
-
       {/* GLASSMorphic HEADER */}
       <header className="site-header">
         <div className="wrap">

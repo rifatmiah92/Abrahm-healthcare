@@ -56,18 +56,47 @@ export const LabTestReceipt: React.FC<LabTestReceiptProps> = ({ report, customTe
   const ageText = report.patientAge ? report.patientAge.replace(/yrs?/i, 'years').trim() : '30 years';
 
   return (
-    <div className="pt-lt-wrap">
+    <div className="pt-lt-modal" role="dialog" aria-modal="true" aria-label="Lab Test Receipt">
       <style>{`
-        .pt-lt-wrap { max-width: 680px; margin: 0 auto; }
+        .pt-lt-modal {
+          background: #ffffff;
+          border-radius: 20px;
+          width: 100%;
+          max-width: 720px;
+          max-height: 94vh;
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+          box-shadow: 0 24px 60px rgba(13, 27, 54, 0.35);
+          margin: 0 auto;
+        }
+        .pt-lt-mbar {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 14px 16px 14px 22px;
+          border-bottom: 1px solid #e3e7ef;
+          background: #fff;
+        }
+        .pt-lt-mbar h3 { font-size: 15.5px; font-weight: 700; color: #0B1B36; margin: 0; }
+        .pt-lt-mbar p { font-size: 12px; color: #64748B; margin: 2px 0 0; }
+        .pt-lt-mx {
+          width: 34px; height: 34px; border-radius: 50%; border: 0;
+          background: #f1f3f8; color: #14213d; display: grid; place-items: center; cursor: pointer;
+        }
+        .pt-lt-mx:hover { background: #e2e6ef; }
+        .pt-lt-scroll { overflow: auto; background: #f3f5f9; padding: 22px 16px; flex: 1; }
         .pt-lt-receipt {
           position: relative;
           background: #ffffff;
           width: 100%;
+          max-width: 640px;
+          margin: 0 auto;
           aspect-ratio: 4 / 5;
           display: flex;
           flex-direction: column;
-          border-radius: 12px;
-          box-shadow: 0 14px 36px rgba(11, 27, 54, 0.14);
+          border: 1px solid #d7dfe9;
+          box-shadow: 0 4px 18px rgba(13, 27, 54, 0.08);
           overflow: hidden;
           padding-bottom: 14px;
         }
@@ -123,43 +152,59 @@ export const LabTestReceipt: React.FC<LabTestReceiptProps> = ({ report, customTe
         .pt-lt-sig div { border-top: 1.5px solid #0B1B36; padding-top: 4px; }
         .pt-lt-bar { border-top: 1px solid #E2E8F0; padding-top: 7px; text-align: center; font-size: 0.7rem; color: #64748B; }
         .pt-lt-stamp { display: inline-block; border: 2px solid #16A34A; color: #16A34A; font-weight: 800; letter-spacing: 2px; font-size: 0.76rem; padding: 1px 10px; border-radius: 6px; margin-left: 8px; }
-        .pt-lt-actions { display: flex; gap: 12px; justify-content: center; margin-top: 16px; }
-        @media (max-width: 640px) { .pt-lt-cols, .pt-lt-info, .pt-lt-pay2 { grid-template-columns: 1fr; } .pt-lt-in { padding: 0 16px; } }
-        @page { size: A4; margin: 8mm; }
+        .pt-lt-actions { display: flex; gap: 10px; justify-content: flex-end; align-items: center; padding: 14px 20px; border-top: 1px solid #e3e7ef; background: #fff; }
+        .pt-lt-ghost { background: transparent; border: 0; color: #6b7690; font-weight: 600; font-size: 13.5px; padding: 10px 16px; border-radius: 10px; cursor: pointer; }
+        .pt-lt-ghost:hover { background: #f1f3f8; color: #14213d; }
+        .pt-lt-print { display: inline-flex; align-items: center; gap: 8px; border: 0; background: #0d1b36; color: #fff; font-weight: 700; font-size: 13.5px; padding: 11px 20px; border-radius: 10px; cursor: pointer; }
+        .pt-lt-print:hover { background: #16294f; }
+        @media (max-width: 640px) { .pt-lt-cols, .pt-lt-pay2, .pt-lt-info { grid-template-columns: 1fr; } .pt-lt-in { padding: 0 16px; } .pt-lt-receipt { aspect-ratio: auto; } }
+        @page { size: A4; margin: 5mm; }
         @media print {
-          html, body, #root {
-            height: 275mm !important;
-            max-height: 275mm !important;
+          html, body {
+            width: 100% !important;
+            height: 99vh !important;
+            max-height: 99vh !important;
             overflow: hidden !important;
             background: #ffffff !important;
             padding: 0 !important;
             margin: 0 !important;
           }
           body * { visibility: hidden !important; }
+          .pt-lt-modal, .pt-lt-scroll { position: static !important; background: none !important; padding: 0 !important; box-shadow: none !important; max-height: none !important; overflow: visible !important; display: block !important; border-radius: 0 !important; }
+          .pt-lt-mbar, .pt-lt-actions { display: none !important; }
           .pt-lt-receipt, .pt-lt-receipt * { visibility: visible !important; }
           .pt-lt-receipt {
             position: fixed !important;
-            left: 50% !important;
+            left: 0 !important;
+            right: 0 !important;
             top: 0 !important;
-            transform: translateX(-50%) !important;
-            width: 680px !important;
-            max-width: 100% !important;
-            max-height: 270mm !important;
-            aspect-ratio: 4 / 5 !important;
-            margin: 0 !important;
-            padding-bottom: 10px !important;
+            width: 100% !important;
+            max-width: 640px !important;
+            margin: 0 auto !important;
             box-shadow: none !important;
-            border: none !important;
+            border: 1px solid #d7dfe9 !important;
             border-radius: 0 !important;
-            page-break-inside: avoid !important;
-            break-inside: avoid !important;
-            page-break-after: avoid !important;
-            break-after: avoid !important;
+            aspect-ratio: auto !important;
           }
           * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
         }
       `}</style>
 
+      <div className="pt-lt-mbar">
+        <div>
+          <h3>Lab Test Receipt</h3>
+          <p>{report.invoiceNo} · {report.testName}</p>
+        </div>
+        {onClose && (
+          <button type="button" className="pt-lt-mx" onClick={onClose} aria-label="Close">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        )}
+      </div>
+
+      <div className="pt-lt-scroll">
       <article className="pt-lt-receipt">
         <div className="pt-lt-in">
           <header className="pt-lt-rh">
@@ -255,16 +300,21 @@ export const LabTestReceipt: React.FC<LabTestReceiptProps> = ({ report, customTe
           </div>
         </div>
       </article>
+      </div>
 
       <div className="pt-lt-actions">
-        <button type="button" onClick={() => window.print()} className="btn btn-primary">
-          Print / Save PDF
-        </button>
         {onClose && (
-          <button type="button" onClick={onClose} className="btn btn-ghost">
-            Close Receipt
+          <button type="button" onClick={onClose} className="pt-lt-ghost">
+            Close
           </button>
         )}
+        <button type="button" onClick={() => window.print()} className="pt-lt-print">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+            <rect x="6" y="14" width="12" height="8" />
+          </svg>
+          Print / Save as PDF
+        </button>
       </div>
     </div>
   );

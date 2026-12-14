@@ -1,5 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { apiService } from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import { LabTestReceipt } from '../components/LabTestReceipt';
 
 interface LabTestItem {
   id: string;
@@ -101,6 +104,7 @@ function formatHrs(h: number) {
 }
 
 export const ServicesPage: React.FC = () => {
+  const { user } = useAuth();
   const [cat, setCat] = useState<string>('All');
   const [searchInput, setSearchInput] = useState<string>('');
   const [query, setQuery] = useState<string>('');
@@ -111,24 +115,53 @@ export const ServicesPage: React.FC = () => {
   const [modalMode, setModalMode] = useState<'closed' | 'review' | 'confirmed'>('closed');
   const [patientName, setPatientName] = useState('');
   const [patientPhone, setPatientPhone] = useState('');
+  const [symptoms, setSymptoms] = useState('');
   const [address, setAddress] = useState('');
   const [collectionType, setCollectionType] = useState<'lab' | 'home'>('lab');
   const [dayOffset, setDayOffset] = useState<number>(0);
   const [slot, setSlot] = useState<string>(SLOTS[0]);
+  const [paymentMethod, setPaymentMethod] = useState<'bKash' | 'Nagad' | 'Card'>('bKash');
+  const [paymentRef, setPaymentRef] = useState('');
   const [formError, setFormError] = useState<string>('');
   const [submitting, setSubmitting] = useState<boolean>(false);
+  const [showReceiptModal, setShowReceiptModal] = useState<boolean>(false);
 
   const [confirmedData, setConfirmedData] = useState<{
     id: string;
+    reportId: string;
     name: string;
     phone: string;
     addr: string;
     type: 'lab' | 'home';
     when: string;
+    isoDate: string;
     items: string[];
+    customTests: { name: string; price: number }[];
     total: number;
     fasting: number;
+    paymentMethod: string;
+    paymentRef: string;
+    symptoms: string;
   } | null>(null);
+
+  const [patientProfileMeta, setPatientProfileMeta] = useState<{ age?: string; gender?: string }>({});
+
+  useEffect(() => {
+    if (!user) return;
+    let savedProfile: { name?: string; phone?: string; address?: string; age?: string; gender?: string } = {};
+    try {
+      const byId = localStorage.getItem(`ah_patient_profile_${user.id}`);
+      const byEmail = user.email ? localStorage.getItem(`ah_patient_profile_email_${user.email.toLowerCase()}`) : null;
+      const raw = byId || byEmail;
+      if (raw) savedProfile = JSON.parse(raw);
+    } catch {
+      savedProfile = {};
+    }
+    setPatientName((prev) => prev || savedProfile.name || user.name || '');
+    setPatientPhone((prev) => prev || savedProfile.phone || user.phone || '');
+    setAddress((prev) => prev || savedProfile.address || '');
+    setPatientProfileMeta({ age: savedProfile.age, gender: savedProfile.gender });
+  }, [user]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -197,6 +230,8 @@ export const ServicesPage: React.FC = () => {
     const n = patientName.trim();
     const p = patientPhone.trim();
     const a = address.trim();
+    const sym = symptoms.trim();
+    const pref = paymentRef.trim();
 
     if (!n) {
       setFormError('Enter the patient name.');
@@ -206,8 +241,16 @@ export const ServicesPage: React.FC = () => {
       setFormError('Enter an 11-digit mobile number starting with 01.');
       return;
     }
+    if (!sym) {
+      setFormError('Please enter your symptoms or reason for this test.');
+      return;
+    }
     if (collectionType === 'home' && !a) {
       setFormError('Enter the address for home collection.');
+      return;
+    }
+    if (!pref) {
+      setFormError(`Enter your ${paymentMethod} number or transaction reference to complete payment.`);
       return;
     }
 
@@ -215,34 +258,111 @@ export const ServicesPage: React.FC = () => {
     setFormError('');
     try {
       const chosenDay = dayOptions[dayOffset] || dayOptions[0];
-      const itemNames = cart.map((id) => getItem(id)?.n || id);
+      const itemObjs = cart.map((id) => getItem(id)).filter(Boolean) as { n: string; p: number }[];
+      const itemNames = itemObjs.map((it) => it.n);
+      const customTests = itemObjs.map((it) => ({ name: it.n, price: it.p }));
       const total = subtotal + collectionFee;
+      const reportId = `INV-${Math.floor(10000 + Math.random() * 89999)}`;
+      const patientId = user?.id || `PT-${Math.floor(10000 + Math.random() * 89999)}`;
 
-      // Sync diagnostic booking to backend appointments queue
+      // Sync diagnostic booking to backend appointments queue & Pending/Processing Lab Reports
       await apiService.createAppointment({
         patientName: n,
         phone: p,
-        email: '',
+        email: user?.email || '',
         department: 'Diagnostics',
         doctorName: 'Lab & Diagnostic Center',
         date: chosenDay.iso,
         time: slot,
-        notes: `[LAB BOOKING - ${collectionType === 'home' ? `Home: ${a}` : 'Lab Visit'}] Tests: ${itemNames.join(', ')} | Total: ${taka(total)}`
+        notes: `[LAB BOOKING ${reportId} | PAID ${taka(total)} via ${paymentMethod}] Symptoms: ${sym} | Tests: ${itemNames.join(', ')}`
       });
+
+      await apiService.bookLabReport({
+        invoiceNo: reportId,
+        patientName: n,
+        patientAge: patientProfileMeta.age ? `${patientProfileMeta.age} Yrs` : '34 Yrs',
+        patientGender: patientProfileMeta.gender || 'Male',
+        phone: p,
+        testName: itemNames.join(', '),
+        date: chosenDay.iso,
+        summary: `Payment of ${taka(total)} cleared via ${paymentMethod} (${pref}). Sample scheduled for ${chosenDay.label}, ${slot}.`
+      });
+
+      // Save processing report so searching Report ID + Phone on /reports immediately finds it
+      try {
+        const rawReports = localStorage.getItem('ah_booked_reports');
+        const bookedReports = rawReports ? JSON.parse(rawReports) : [];
+        bookedReports.unshift({
+          id: patientId,
+          invoiceNo: reportId,
+          patientName: n,
+          patientAge: '34 Yrs',
+          patientGender: 'Male',
+          phone: p,
+          doctor: 'Lab & Diagnostic Center',
+          department: 'Diagnostics & Pathology',
+          testName: itemNames.join(', '),
+          date: chosenDay.iso,
+          status: 'Processing',
+          results: [],
+          summary: `Payment of ${taka(total)} cleared via ${paymentMethod} (${pref}). Sample scheduled for ${chosenDay.label}, ${slot}.`,
+          pathologist: 'Dr. Shabnam Rahman (Chief Pathologist)'
+        });
+        localStorage.setItem('ah_booked_reports', JSON.stringify(bookedReports));
+      } catch {
+        // ignore storage error
+      }
+
+      // Save Test Receipt Notification for Patient Portal
+      try {
+        const rawNotif = localStorage.getItem('ah_test_receipt_notifications');
+        const notifs = rawNotif ? JSON.parse(rawNotif) : [];
+        notifs.unshift({
+          id: reportId,
+          patientId,
+          userId: user?.id || 'guest',
+          patientName: n,
+          phone: p,
+          tests: itemNames,
+          customTests,
+          total,
+          paymentMethod,
+          paymentRef: pref,
+          paidAt: new Date().toISOString(),
+          dateLabel: chosenDay.label,
+          isoDate: chosenDay.iso,
+          slot,
+          collectionType,
+          address: a,
+          symptoms: sym,
+          read: false
+        });
+        localStorage.setItem('ah_test_receipt_notifications', JSON.stringify(notifs));
+      } catch {
+        // ignore storage error
+      }
 
       const bookingId = `TB-${Math.floor(10000 + Math.random() * 89999)}`;
       setConfirmedData({
         id: bookingId,
+        reportId,
         name: n,
         phone: p,
         addr: a,
         type: collectionType,
         when: `${chosenDay.label}, ${slot}`,
+        isoDate: chosenDay.iso,
         items: itemNames,
+        customTests,
         total,
-        fasting: maxFasting
+        fasting: maxFasting,
+        paymentMethod,
+        paymentRef: pref,
+        symptoms: sym
       });
       setCart([]);
+      setSymptoms('');
+      setPaymentRef('');
       setModalMode('confirmed');
     } finally {
       setSubmitting(false);
@@ -585,6 +705,20 @@ export const ServicesPage: React.FC = () => {
             </div>
 
             <div style={{ marginBottom: '12px' }}>
+              <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B1B36', marginBottom: '4px' }}>
+                Symptoms / Clinical Reason * (Mandatory)
+              </label>
+              <textarea
+                rows={2}
+                required
+                placeholder="Describe your symptoms or reason for booking this test..."
+                value={symptoms}
+                onChange={(e) => setSymptoms(e.target.value)}
+                style={{ width: '100%', padding: '9px 11px', borderRadius: '9px', border: '1px solid #CBD5E1', resize: 'vertical' }}
+              />
+            </div>
+
+            <div style={{ marginBottom: '12px' }}>
               <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#475569', marginBottom: '6px' }}>Where to give the sample</label>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                 <label style={{ border: collectionType === 'lab' ? '2px solid #0B1B36' : '1px solid #CBD5E1', background: collectionType === 'lab' ? '#F8FAFC' : '#fff', borderRadius: '12px', padding: '10px 12px', cursor: 'pointer' }}>
@@ -624,7 +758,7 @@ export const ServicesPage: React.FC = () => {
               </div>
             </div>
 
-            <div style={{ background: '#F8FAFC', borderRadius: '12px', padding: '12px 14px', border: '1px solid #E2E8F0', fontSize: '14px' }}>
+            <div style={{ background: '#F8FAFC', borderRadius: '12px', padding: '12px 14px', border: '1px solid #E2E8F0', fontSize: '14px', marginBottom: '12px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                 <span>Tests ({cart.length})</span>
                 <span>{taka(subtotal)}</span>
@@ -634,9 +768,44 @@ export const ServicesPage: React.FC = () => {
                 <span>{collectionType === 'home' ? (collectionFee ? taka(collectionFee) : 'Free') : '–'}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #E2E8F0', paddingTop: '8px', fontWeight: 800, fontSize: '16px' }}>
-                <span>Total, pay at collection</span>
-                <span>{taka(subtotal + collectionFee)}</span>
+                <span>Total Payable Now</span>
+                <span style={{ color: '#0B1B36' }}>{taka(subtotal + collectionFee)}</span>
               </div>
+            </div>
+
+            <div style={{ background: '#F0F9FF', border: '1px solid #BAE6FD', borderRadius: '12px', padding: '12px 14px', marginBottom: '12px' }}>
+              <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#0B1B36', marginBottom: '8px' }}>
+                Select Payment Method * (Clears payment &amp; issues Test Receipt + Report ID)
+              </label>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginBottom: '10px' }}>
+                {(['bKash', 'Nagad', 'Card'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setPaymentMethod(m)}
+                    style={{
+                      padding: '8px',
+                      borderRadius: '8px',
+                      border: paymentMethod === m ? '2px solid #0B1B36' : '1px solid #CBD5E1',
+                      background: paymentMethod === m ? '#0B1B36' : '#fff',
+                      color: paymentMethod === m ? '#F2CB05' : '#0B1B36',
+                      fontWeight: 700,
+                      fontSize: '13px',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="text"
+                required
+                placeholder={paymentMethod === 'Card' ? 'Card Last 4 Digits / Txn ID *' : `${paymentMethod} Mobile / Transaction ID *`}
+                value={paymentRef}
+                onChange={(e) => setPaymentRef(e.target.value)}
+                style={{ width: '100%', padding: '9px 11px', borderRadius: '9px', border: '1px solid #CBD5E1', background: '#fff' }}
+              />
             </div>
 
             {maxFasting > 0 && (
@@ -651,7 +820,7 @@ export const ServicesPage: React.FC = () => {
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '12px' }}>
               <button type="button" className="btn btn-ghost" onClick={() => setModalMode('closed')}>Keep browsing</button>
               <button type="submit" className="btn btn-primary" disabled={submitting}>
-                {submitting ? 'Confirming...' : 'Confirm booking'}
+                {submitting ? 'Processing Payment...' : `Pay ${taka(subtotal + collectionFee)} & Confirm`}
               </button>
             </div>
           </form>
@@ -678,9 +847,19 @@ export const ServicesPage: React.FC = () => {
               {confirmedData.items.map((item, i) => <li key={i}>{item}</li>)}
             </ul>
 
-            <div style={{ background: '#F8FAFC', borderRadius: '12px', padding: '12px 14px', display: 'flex', justifyContent: 'space-between', fontWeight: 800 }}>
-              <span>Pay at collection</span>
-              <span>{taka(confirmedData.total)}</span>
+            <div style={{ background: '#DCFCE7', border: '1px solid #86EFAC', borderRadius: '12px', padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 800, marginBottom: '10px' }}>
+              <span style={{ color: '#166534' }}>Paid ({confirmedData.paymentMethod})</span>
+              <span style={{ color: '#166534' }}>{taka(confirmedData.total)}</span>
+            </div>
+
+            <div style={{ background: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+              <div>
+                <small style={{ display: 'block', color: '#64748B', fontSize: '11px', fontWeight: 700, textTransform: 'uppercase' }}>Report ID (Use to search result)</small>
+                <b style={{ fontSize: '17px', color: '#0B1B36' }}>{confirmedData.reportId}</b>
+              </div>
+              <Link to={`/reports?invoice=${encodeURIComponent(confirmedData.reportId)}&phone=${encodeURIComponent(confirmedData.phone)}`} className="btn btn-outline" style={{ fontSize: '12px', padding: '6px 12px' }}>
+                Search Result →
+              </Link>
             </div>
 
             {confirmedData.fasting > 0 && (
@@ -691,13 +870,42 @@ export const ServicesPage: React.FC = () => {
 
             <p style={{ color: '#64748B', fontSize: '12.5px', marginTop: '10px' }}>
               {confirmedData.type === 'home' ? `Address: ${confirmedData.addr}. ` : ''}
-              We will send an SMS to {confirmedData.phone} before collection. Reports will appear in your Patient Portal.
+              Test Receipt notification has been sent to your Patient Portal. Use Report ID <b>{confirmedData.reportId}</b> to search your lab result.
             </p>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '16px' }}>
-              <button type="button" className="btn btn-ghost" onClick={() => window.print()}>Print slip</button>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '16px', flexWrap: 'wrap' }}>
+              <button type="button" className="btn btn-outline" onClick={() => setShowReceiptModal(true)}>View Test Receipt</button>
+              <Link to="/patient-portal" className="btn btn-ghost">Patient Portal</Link>
               <button type="button" className="btn btn-primary" onClick={() => setModalMode('closed')}>Done</button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* TEST RECEIPT POPUP */}
+      {showReceiptModal && confirmedData && (
+        <div onClick={() => setShowReceiptModal(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(13,27,54,0.65)', zIndex: 10000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', overflowY: 'auto' }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: '720px' }}>
+            <LabTestReceipt
+              report={{
+                id: user?.id || confirmedData.id,
+                invoiceNo: confirmedData.reportId,
+                patientName: confirmedData.name,
+                patientAge: '34 Yrs',
+                patientGender: 'Male',
+                phone: confirmedData.phone,
+                doctor: 'Lab & Diagnostic Center',
+                department: 'Diagnostics & Pathology',
+                testName: confirmedData.items.join(', '),
+                date: confirmedData.isoDate,
+                status: 'Processing',
+                results: [],
+                summary: `Paid via ${confirmedData.paymentMethod}`,
+                pathologist: 'Dr. Shabnam Rahman'
+              }}
+              customTests={confirmedData.customTests}
+              onClose={() => setShowReceiptModal(false)}
+            />
           </div>
         </div>
       )}

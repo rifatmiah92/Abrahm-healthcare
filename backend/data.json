@@ -31,7 +31,12 @@
       "chamber": "Room 302, 3rd Floor",
       "fee": "৳ 1,500",
       "rating": "4.9",
-      "availableDays": ["Saturday", "Sunday", "Tuesday", "Thursday"],
+      "availableDays": [
+        "Saturday",
+        "Sunday",
+        "Tuesday",
+        "Thursday"
+      ],
       "timeSlot": "06:00 PM - 09:00 PM"
     },
     {
@@ -45,7 +50,9 @@
       "chamber": "Room 205, 2nd Floor",
       "fee": "৳ 1,200",
       "rating": "4.8",
-      "availableDays": ["Daily except Friday"],
+      "availableDays": [
+        "Daily except Friday"
+      ],
       "timeSlot": "04:00 PM - 08:00 PM"
     },
     {
@@ -59,7 +66,11 @@
       "chamber": "Room 410, 4th Floor",
       "fee": "৳ 1,600",
       "rating": "4.9",
-      "availableDays": ["Monday", "Wednesday", "Saturday"],
+      "availableDays": [
+        "Monday",
+        "Wednesday",
+        "Saturday"
+      ],
       "timeSlot": "05:00 PM - 09:00 PM"
     },
     {
@@ -73,7 +84,11 @@
       "chamber": "Room 308, 3rd Floor",
       "fee": "৳ 1,500",
       "rating": "4.9",
-      "availableDays": ["Sunday", "Tuesday", "Thursday"],
+      "availableDays": [
+        "Sunday",
+        "Tuesday",
+        "Thursday"
+      ],
       "timeSlot": "06:00 PM - 09:30 PM"
     },
     {
@@ -87,7 +102,9 @@
       "chamber": "Room 102, Ground Floor",
       "fee": "৳ 1,000",
       "rating": "4.7",
-      "availableDays": ["Daily 24/7"],
+      "availableDays": [
+        "Daily 24/7"
+      ],
       "timeSlot": "10:00 AM - 02:00 PM"
     },
     {
@@ -101,7 +118,11 @@
       "chamber": "Room 214, 2nd Floor",
       "fee": "৳ 1,400",
       "rating": "4.9",
-      "availableDays": ["Saturday", "Monday", "Wednesday"],
+      "availableDays": [
+        "Saturday",
+        "Monday",
+        "Wednesday"
+      ],
       "timeSlot": "05:30 PM - 09:00 PM"
     }
   ],
@@ -137,6 +158,152 @@
   ],
   "reports": [
     {
+      "id": "PT-97261",
+      "invoiceNo": "INV-76009",
+      "patientName": "Aysha Akter",
+      "patientAge": "34 Yrs",
+      "patientGender": "Male",
+      "phone": "01423456789",
+      "doctor": "Lab & Diagnostic Center",
+      "department": "Pathology & Diagnostics",
+      "testName": "Basic health check",
+      "date": "2026-12-14",
+      "status": "Processing",
+      "results": [
+        {
+          "parameter": "Basic health check",
+          "value": "Pending",
+          "unit": "—",
+          "range": "Ref. Lab",
+          "status": "Normal"
+        }
+      ],
+      "summary": "Sample PT-51622 collected on 14 Dec 2026. Delivery: 15 Dec 2026 5:00 PM.",
+      "pathologist": "Duty Medical Officer"
+    },
+    {
+      "id": "PT-51622",
+      "invoiceNo": "INV-76009",
+      "patientName": "Aysha Akter",
+      "patientAge": "34 Yrs",
+      "patientGender": "Male",
+      "phone": "01423456789",
+      "doctor": "Lab & Diagnostic Center",
+      "department": "Hematology & Biochemistry",
+      "testName": "Complete Blood Count (CBC) & Biochemistry Panel",
+      "date": "2026-12-14",
+      "status": "Completed",
+      "results": [
+        {
+          "parameter": "Hemoglobin (Hb)",
+          "value": "12.4",
+          "unit": "g/dL",
+          "range": "13 - 17",
+          "status": "Low"
+        },
+        {
+          "parameter": "Total WBC count",
+          "value": "7,800",
+          "unit": "/cumm",
+          "range": "4,000 - 11,000",
+          "status": "Normal"
+        },
+        {
+          "parameter": "Neutrophils",
+          "value": "62",
+          "unit": "%",
+          "range": "40 - 75",
+          "status": "Normal"
+        },
+        {
+          "parameter": "Lymphocytes",
+          "value": "30",
+          "unit": "%",
+          "range": "20 - 45",
+          "status": "Normal"
+        },
+        {
+          "parameter": "Monocytes",
+          "value": "5",
+          "unit": "%",
+          "range": "2 - 10",
+          "status": "Normal"
+        },
+        {
+          "parameter": "Eosinophils",
+          "value": "3",
+          "unit": "%",
+          "range": "1 - 6",
+          "status": "Normal"
+        },
+        {
+          "parameter": "RBC count",
+          "value": "4.7",
+          "unit": "million/cumm",
+          "range": "4.5 - 5.5",
+          "status": "Normal"
+        },
+        {
+          "parameter": "Platelet count",
+          "value": "265,000",
+          "unit": "/cumm",
+          "range": "150,000 - 400,000",
+          "status": "Normal"
+        },
+        {
+          "parameter": "ESR",
+          "value": "22",
+          "unit": "mm/1st hr",
+          "range": "0 - 15",
+          "status": "High"
+        },
+        {
+          "parameter": "Blood glucose (fasting)",
+          "value": "112",
+          "unit": "mg/dL",
+          "range": "70 - 99",
+          "status": "High"
+        },
+        {
+          "parameter": "Serum creatinine",
+          "value": "0.9",
+          "unit": "mg/dL",
+          "range": "0.7 - 1.3",
+          "status": "Normal"
+        },
+        {
+          "parameter": "Total cholesterol",
+          "value": "214",
+          "unit": "mg/dL",
+          "range": "< 200",
+          "status": "High"
+        },
+        {
+          "parameter": "LDL cholesterol",
+          "value": "128",
+          "unit": "mg/dL",
+          "range": "< 100",
+          "status": "High"
+        },
+        {
+          "parameter": "HDL cholesterol",
+          "value": "46",
+          "unit": "mg/dL",
+          "range": "> 40",
+          "status": "Normal"
+        },
+        {
+          "parameter": "Triglycerides",
+          "value": "168",
+          "unit": "mg/dL",
+          "range": "< 150",
+          "status": "High"
+        }
+      ],
+      "summary": "6 of 15 results are outside the reference range (male).",
+      "pathologist": "Dr. Shabnam Rahman (Chief Pathologist) (MBBS, MD (Pathology))"
+    },
+    {
       "id": "PT-88421",
       "invoiceNo": "INV-99201",
       "patientName": "Mohammad Rahim",
@@ -149,11 +316,41 @@
       "date": "2026-07-24",
       "status": "Completed",
       "results": [
-        { "parameter": "Hemoglobin", "value": "14.2", "unit": "g/dL", "range": "13.5 - 17.5", "status": "Normal" },
-        { "parameter": "Total WBC Count", "value": "7,800", "unit": "/cu mm", "range": "4,000 - 11,000", "status": "Normal" },
-        { "parameter": "Platelet Count", "value": "250,000", "unit": "/cu mm", "range": "150,000 - 450,000", "status": "Normal" },
-        { "parameter": "Total Cholesterol", "value": "215", "unit": "mg/dL", "range": "< 200", "status": "High" },
-        { "parameter": "Fasting Blood Glucose", "value": "98", "unit": "mg/dL", "range": "70 - 100", "status": "Normal" }
+        {
+          "parameter": "Hemoglobin",
+          "value": "14.2",
+          "unit": "g/dL",
+          "range": "13.5 - 17.5",
+          "status": "Normal"
+        },
+        {
+          "parameter": "Total WBC Count",
+          "value": "7,800",
+          "unit": "/cu mm",
+          "range": "4,000 - 11,000",
+          "status": "Normal"
+        },
+        {
+          "parameter": "Platelet Count",
+          "value": "250,000",
+          "unit": "/cu mm",
+          "range": "150,000 - 450,000",
+          "status": "Normal"
+        },
+        {
+          "parameter": "Total Cholesterol",
+          "value": "215",
+          "unit": "mg/dL",
+          "range": "< 200",
+          "status": "High"
+        },
+        {
+          "parameter": "Fasting Blood Glucose",
+          "value": "98",
+          "unit": "mg/dL",
+          "range": "70 - 100",
+          "status": "Normal"
+        }
       ],
       "summary": "Overall blood panel is normal. Total Cholesterol is slightly elevated. Mild dietary adjustments recommended.",
       "pathologist": "Dr. Shabnam Rahman (Chief Pathologist)"
@@ -171,9 +368,27 @@
       "date": "2026-07-24",
       "status": "Completed",
       "results": [
-        { "parameter": "Fetal Heart Rate", "value": "148", "unit": "bpm", "range": "120 - 160", "status": "Normal" },
-        { "parameter": "Amniotic Fluid Index", "value": "14.5", "unit": "cm", "range": "8.0 - 18.0", "status": "Normal" },
-        { "parameter": "Gestational Age", "value": "28 Weeks", "unit": "wks", "range": "28 Weeks 2 Days", "status": "Normal" }
+        {
+          "parameter": "Fetal Heart Rate",
+          "value": "148",
+          "unit": "bpm",
+          "range": "120 - 160",
+          "status": "Normal"
+        },
+        {
+          "parameter": "Amniotic Fluid Index",
+          "value": "14.5",
+          "unit": "cm",
+          "range": "8.0 - 18.0",
+          "status": "Normal"
+        },
+        {
+          "parameter": "Gestational Age",
+          "value": "28 Weeks",
+          "unit": "wks",
+          "range": "28 Weeks 2 Days",
+          "status": "Normal"
+        }
       ],
       "summary": "Normal single live intrauterine fetus at 28 weeks gestation. Fetal cardiac movement normal.",
       "pathologist": "Dr. Nusrat Jahan (Radiologist)"
